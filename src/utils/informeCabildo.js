@@ -46,6 +46,8 @@ export const MAX_COMPACTA = 8       // renglones que caben en la lista compacta
 export const ZONAS_FOTO = ['Logro destacado', 'Columna 1', 'Columna 2', 'Columna 3']
 // Lo que se imprime en lugar del monto cuando la acción no lo lleva.
 export const notaMonto = a => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : 'sin costo'
+// En la página, el monto sin capturar no se imprime: el renglón va sin monto.
+const notaPagina = a => Number(a.monto) > 0 || a.monto_no_capturado ? '' : 'sin costo'
 const sinPunto = t => String(t || '').replace(/\.\s*$/, '')
 const enOrden = (x, y) => (x.cabildo_orden ?? 999) - (y.cabildo_orden ?? 999) || String(x.fecha || '').localeCompare(String(y.fecha || '')) || x.id - y.id
 // Acciones de una columna (1–3), en su orden editorial.
@@ -56,20 +58,33 @@ export const accionesDeColumna = (acciones, n) => acciones.filter(a => a.cabildo
 // presidencias de comunidad. Los nombres se comparan sin acentos.
 const llano = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 export const llevaPagina = cargo => /s[ií]ndic|regidor|presidencia de comunidad/i.test(cargo)
-const CON_PAGINA = CABILDO.filter(([cargo]) => llevaPagina(cargo))
-// Orden protocolario de un integrante según el directorio (999 si no está).
+// Orden protocolario: Síndica, regidurías de la primera a la séptima (como
+// vienen en el directorio) y presidencias de comunidad por orden alfabético
+// de la comunidad.
+const COMUNIDAD = /^presidencia de comunidad\s+(?:de\s+)?/i
+const comunidadDe = cargo => COMUNIDAD.test(cargo) ? cargo.replace(COMUNIDAD, '').trim() : ''
+const CON_PAGINA = [
+  ...CABILDO.filter(([cargo]) => llevaPagina(cargo) && !comunidadDe(cargo)),
+  ...CABILDO.filter(([cargo]) => comunidadDe(cargo)).sort((x, y) => comunidadDe(x[0]).localeCompare(comunidadDe(y[0]), 'es')),
+]
+// El directorio nombra la presidencia, no a la persona: quién es presidenta.
+const PRESIDENTAS = ['Estefany Alejandra Pérez Meza'].map(n => llano(n))
+// Cargo de la persona, sin la localidad.
+const cargoPersona = (cargo, nombre) => comunidadDe(cargo) ? (PRESIDENTAS.includes(llano(nombre)) ? 'Presidenta de Comunidad' : 'Presidente de Comunidad') : cargo
+// Orden protocolario de un integrante (999 si no está en el directorio).
 export function ordenProtocolo(p) {
   const i = CON_PAGINA.findIndex(([, nombre]) => [p.ficha?.nombre, p.nombre].some(n => n && llano(n) === llano(nombre)))
   return i < 0 ? 999 : i
 }
 
-// Integrantes en orden protocolario, cada uno con su ficha (o null).
+// Integrantes en orden protocolario, cada uno con su ficha (o null). El
+// `orden` de la ficha solo decide entre quienes no están en el directorio.
 export function integrantesConFicha(acciones = [], fichas = []) {
   const de = new Map(fichas.map(f => [f.clave, f]))
   return integrantesCabildo(acciones)
     .map((p, i) => ({ ...p, ficha: de.get(p.clave) || null, _i: i }))
-    .map(p => ({ ...p, _o: p.ficha?.orden ?? ordenProtocolo(p) }))
-    .sort((x, y) => x._o - y._o || x._i - y._i)
+    .map(p => ({ ...p, _o: ordenProtocolo(p) }))
+    .sort((x, y) => x._o - y._o || (x.ficha?.orden ?? 999) - (y.ficha?.orden ?? 999) || x._i - y._i)
 }
 
 // Integrantes del directorio que llevan página y no tienen acciones incluidas.
@@ -98,8 +113,24 @@ export function pendientesCabildo(integrantes = []) {
   return out
 }
 
-// Renglón de la portadilla: [rótulo, nombre, adscripción].
-export const renglonPortadilla = p => [p.ficha?.rotulo || p.cargo, p.ficha?.nombre || p.nombre || p.cargo, p.ficha?.adscripcion || '']
+// Integración del Cabildo para la página de presentación: todo el directorio
+// que lleva página, en orden protocolario, con [cargo, nombre, comisión o
+// comunidad, posición entre las páginas de integrante (−1 si no tiene)]. Un
+// dato que falta o que sigue entre corchetes deja la celda vacía.
+export function integracionCabildo(integrantes = []) {
+  const limpio = t => CORCHETE.test(t || '') ? '' : String(t || '').trim()
+  const usados = new Set()
+  const filas = CON_PAGINA.map(([cargo, nombre]) => {
+    const i = integrantes.findIndex(p => [p.ficha?.nombre, p.nombre].some(n => n && llano(n) === llano(nombre)))
+    const p = i < 0 ? null : integrantes[i]
+    if (p) usados.add(i)
+    const comunidad = comunidadDe(cargo)
+    return [limpio(p?.ficha?.rotulo) || cargoPersona(cargo, nombre), p?.ficha?.nombre || nombre,
+      limpio(p?.ficha?.adscripcion) || (comunidad ? `Comunidad de ${comunidad}` : ''), i]
+  })
+  integrantes.forEach((p, i) => { if (!usados.has(i)) filas.push([limpio(p.ficha?.rotulo) || p.cargo, p.ficha?.nombre || p.nombre || p.cargo, limpio(p.ficha?.adscripcion), i]) })
+  return filas
+}
 
 // Página de un integrante a partir de su ficha editorial. Sin ficha, la
 // provisional. fotosPorAccion: Map accion_id → [{ bmp, zona }].
@@ -116,8 +147,8 @@ export function fichaCabildo(p, fotosPorAccion = new Map()) {
       titulo: c.titulo, resumen: c.resumen || '', compacta: accs.length > MAX_LISTA, foto: zonas[i + 2] || null,
       etiquetaFoto: `Fotografía ${i + 2} · ${String(c.titulo || '').toLowerCase()}`,
       acciones: accs.map(a => ({
-        titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaMonto(a),
-        detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? pesos(a.monto) : notaMonto(a)].filter(Boolean).join(' · '),
+        titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaPagina(a), sinMonto: !(Number(a.monto) > 0) && !!a.monto_no_capturado,
+        detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? pesos(a.monto) : notaPagina(a)].filter(Boolean).join(' · '),
       })),
     }
   })
@@ -144,11 +175,11 @@ export function fichaBasica(p, fotosPorAccion = new Map()) {
   const accion = a => ({ titulo: a.accion, monto: Number(a.monto) || 0, detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? pesos(a.monto) : ''].filter(Boolean).join(' · ') })
   const n = Math.min(3, Math.ceil(p.acciones.length / 5)) || 0
   const columnas = Array.from({ length: n }, (_, i) => ({
-    titulo: 'Acciones del periodo', foto: fotos[i + 1] || null, acciones: p.acciones.slice(i * 5, i * 5 + 5).map(accion),
+    titulo: 'Acciones', foto: fotos[i + 1] || null, acciones: p.acciones.slice(i * 5, i * 5 + 5).map(accion),
   }))
   return {
     rotulo: p.cargo, nombre: p.nombre || p.cargo, adscripcion: '',
-    cifras: [p.acciones.length ? [String(p.acciones.length), 'Acciones'] : null, p.monto > 0 ? [pesos(p.monto), 'Inversión reportada'] : null].filter(Boolean),
+    cifras: [p.acciones.length ? [String(p.acciones.length), 'Acciones'] : null, p.monto > 0 ? [pesos(p.monto), 'Inversión'] : null].filter(Boolean),
     destacado: p.resumen ? { titulo: String(p.resumen.accion || '').replace(/\.$/, ''), texto: p.resumen.descripcion, cifras: [], foto: fotos[0] || null, pie: '' } : null,
     inversion: null, columnas,
   }

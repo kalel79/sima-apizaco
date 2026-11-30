@@ -4,7 +4,7 @@ import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
-import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, renglonPortadilla } from './informeCabildo.js'
+import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
   portadaPrincipal, indice, presentacion, mensajePresidente, cabildo, accionesCabildo, gabinete,
   resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
@@ -56,12 +56,11 @@ export async function generarInformeGobierno({
   if (!borrador && sinBloque.length) {
     throw new Error(`Hay ${sinBloque.length} logro(s) sin bloque narrativo (${sinBloque.slice(0, 8).map(a => `#${a.id}`).join(', ')}${sinBloque.length > 8 ? '…' : ''}). Asígnalos antes de generar la versión final.`)
   }
-  // «Acciones del H. Cabildo» tampoco se publica incompleta: integrantes del
-  // directorio sin acciones, textos entre corchetes o montos sin capturar. En
-  // el borrador salen en la portadilla y en «Pendientes de captura».
+  // Las páginas del Cabildo tampoco se publican con textos entre corchetes o
+  // montos sin capturar. Quien no tiene acciones aparece en la integración
+  // sin página propia; en el borrador se anota en «Pendientes de captura».
   const faltanCabildo = delCabildo.length ? faltantesCabildo(delCabildo) : []
   if (!borrador && delCabildo.length) {
-    if (faltanCabildo.length) throw new Error(`«Acciones del H. Cabildo» está incompleta: ${faltanCabildo.length} integrante(s) sin acciones entregadas (${faltanCabildo.map(([c, n]) => `${c}, ${n}`).join('; ')}).`)
     const pend = pendientesCabildo(delCabildo)
     if (pend.length) throw new Error(`«Acciones del H. Cabildo» tiene ${pend.length} pendiente(s): ${pend.slice(0, 8).join('; ')}${pend.length > 8 ? '…' : ''}.`)
   }
@@ -102,8 +101,8 @@ export async function generarInformeGobierno({
   entradas.push({ label: 'Gabinete Municipal', page: gabinete(doc, ctx) })
   // Después del Gabinete: portadilla y una página por integrante, en orden protocolario.
   if (delCabildo.length) entradas.push({
-    label: 'Acciones del H. Cabildo',
-    page: await accionesCabildo(doc, ctx, delCabildo.map(p => fichaCabildo(p, fotosPorAccion)), { indice: delCabildo.map(renglonPortadilla), faltantes: faltanCabildo }),
+    label: 'Honorable Cabildo de Apizaco',
+    page: await accionesCabildo(doc, ctx, delCabildo.map(p => fichaCabildo(p, fotosPorAccion)), { indice: integracionCabildo(delCabildo), faltantes: faltanCabildo }),
   })
 
   const pmdPorEje = {}

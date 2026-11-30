@@ -419,7 +419,7 @@ const CB = {
   MX: 36 * (25.4 / 72), DORADO: [201, 169, 97], DORADO_TXT: [227, 205, 151], ROSA: [180, 86, 106],
   FONDO: [247, 242, 234], LINEA: [236, 230, 226], Y_BANDA: 20.5, H_BANDA: 135 * (25.4 / 72),
 }
-const SEC_CABILDO = 'Acciones del H. Cabildo'
+const SEC_CABILDO = 'Honorable Cabildo de Apizaco'
 
 // Fotografía recortada para llenar su caja. Sin foto: en el borrador, un
 // recuadro punteado con su rótulo (y la anotación en pendientes); en la
@@ -441,6 +441,8 @@ function paginaCabildo(doc, ctx, f) {
   nuevaPagina(doc, ctx, SEC_CABILDO)
   const pend = (campo, t) => (String(t ?? '').match(PENDIENTE) || []).forEach(m =>
     ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: f.nombre, campo, marca: m }))
+  // Una acción con el monto sin capturar se imprime sin monto y se anota.
+  const sinMonto = a => { if (a.sinMonto) ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: f.nombre, campo: 'Monto', marca: `Monto no capturado: ${sinPunto(a.titulo)}` }) }
 
   // ── Zona B · Banda del titular ──
   let y = CB.Y_BANDA
@@ -472,7 +474,7 @@ function paginaCabildo(doc, ctx, f) {
   const d = f.destacado
   const FW = 225 * PT, FH = 138 * PT, H_C = FH + 5.5
   if (d) {
-    const hay = fotoCabildo(doc, ctx, d.foto, MX, y, FW, FH, 'Fotografía 1 · logro destacado', f.nombre)
+    const hay = fotoCabildo(doc, ctx, d.foto, MX, y, FW, FH, 'Fotografía 1 · acción principal', f.nombre)
     if (hay && d.pie) {
       // El pie va en un solo renglón: reduce su cuerpo antes de cortarse.
       ajustar(doc, d.pie, F.SERIF, 'italic', 8.2, FW, 6.8)
@@ -480,7 +482,7 @@ function paginaCabildo(doc, ctx, f) {
       fuente(doc, F.SERIF, 'italic', tp, SUB); nuevoCampo(); lp.forEach(l => texto(doc, l, MX, y + FH + 3.6)); pend('Pie de foto', d.pie)
     }
     const x = hay ? MX + FW + 6.5 : MX, w = W - MX - x
-    versalitas(doc, d.antetitulo || 'Logro destacado', x, y + 2.6, { tam: 6.8, color: GUINDA, cs: 0.6 })
+    versalitas(doc, d.antetitulo || 'Acción principal', x, y + 2.6, { tam: 6.8, color: GUINDA, cs: 0.6 })
     const lt = lineas(doc, d.titulo, w, F.SERIF, 'normal', 20).slice(0, 2)
     fuente(doc, F.SERIF, 'normal', 20, TINTA); nuevoCampo()
     lt.forEach((l, i) => texto(doc, l, x, y + 11 + i * 7.4)); pend('Título del destacado', d.titulo)
@@ -504,7 +506,7 @@ function paginaCabildo(doc, ctx, f) {
   if (inv?.rubros?.length) {
     trazo(doc, CB.LINEA); doc.setLineWidth(0.25); doc.line(MX, y - 2, W - MX, y - 2)
     versalitas(doc, 'En qué se invirtió', MX, y + 3, { tam: 6.8, color: GUINDA, cs: 0.6 })
-    const tt = `Total reportado: ${pesos(inv.total)}`
+    const tt = `Inversión total: ${pesos(inv.total)}`
     fuente(doc, F.SANS, 'bold', 8.5, TINTA); doc.text(tt, W - MX, y + 3, { align: 'right' })
     const colores = [GUINDA, CB.ROSA, CB.DORADO]
     const comparables = inv.rubros.every(r => r.monto >= inv.total * 0.1)
@@ -563,10 +565,11 @@ function paginaCabildo(doc, ctx, f) {
         }
         c.acciones.slice(0, 8).forEach(a => {
           trazo(doc, CB.LINEA); doc.setLineWidth(0.2); doc.line(x, yy, x + cw, yy)
-          // Sin monto: «sin costo» o «[monto no capturado]», en gris y más chico.
+          // Sin monto: «sin costo», en gris y más chico; sin capturar, nada.
           const conMonto = a.monto > 0, m = conMonto ? pesos(a.monto) : (a.nota || '')
           fuente(doc, F.SANS, conMonto ? 'bold' : 'normal', conMonto ? 8 : 6.8, conMonto ? TINTA : SUB); const wm = m ? doc.getTextWidth(m) + 2 : 0
-          if (m) { doc.text(m, x + cw, yy + 3.9, { align: 'right' }); if (!conMonto) pend('Monto', m) }
+          if (m) doc.text(m, x + cw, yy + 3.9, { align: 'right' })
+          sinMonto(a)
           ajustar(doc, sinPunto(a.titulo), F.SANS, 'normal', 8, cw - wm, 6.6)
           doc.setTextColor(TINTA[0], TINTA[1], TINTA[2]); nuevoCampo(); texto(doc, sinPunto(a.titulo), x, yy + 3.9); pend('Acción', a.titulo)
           yy += 5.6 * fe
@@ -578,7 +581,7 @@ function paginaCabildo(doc, ctx, f) {
           fuente(doc, F.SANS, 'bold', 8.5 * fe, TINTA); nuevoCampo()
           la.forEach((l, j) => texto(doc, l, x, yy + (3.7 + j * 3.5) * fe)); pend('Acción', a.titulo)
           yy += (3.7 + (la.length - 1) * 3.5) * fe
-          fuente(doc, F.SANS, 'normal', 8 * fe, SUB); nuevoCampo(); texto(doc, a.detalle || '', x, yy + 3.6 * fe); pend('Acción', a.detalle)
+          fuente(doc, F.SANS, 'normal', 8 * fe, SUB); nuevoCampo(); texto(doc, a.detalle || '', x, yy + 3.6 * fe); pend('Acción', a.detalle); sinMonto(a)
           yy += 5.9 * fe
         })
       }
@@ -587,41 +590,42 @@ function paginaCabildo(doc, ctx, f) {
   return doc.getNumberOfPages()
 }
 
-// Portadilla de la sección y una página por ficha, en el orden recibido. La
-// portadilla lleva la fotografía del Cabildo en pleno, la presentación y la
-// tabla de integrantes con su página.
-// indice: [[rótulo, nombre, adscripción]] de cada ficha; faltantes: [[cargo,
-// nombre]] del directorio sin acciones (solo se listan en el borrador).
-// Devuelve la página de la portadilla.
+// Página de presentación del Cabildo y una página por ficha, en el orden
+// recibido. La presentación lleva la fotografía del Cabildo, el texto y la
+// integración completa con la página de cada integrante.
+// indice: [[cargo, nombre, comisión o comunidad, posición de su página o −1]]
+// de todo el directorio; faltantes: [[cargo, nombre]] sin acciones (solo se
+// anotan en los pendientes del borrador). Devuelve la página de presentación.
 export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes = [] } = {}) {
   let y = nuevaPagina(doc, ctx, SEC_CABILDO)
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'H. Ayuntamiento de Apizaco · 2024 – 2027', SEC_CABILDO)
   const foto = ctx.imgs.fotoCabildo
   if (foto) {
-    const RATIO_PLENO = 2.7, fh = CW / RATIO_PLENO
+    const RATIO_PLENO = 3, fh = CW / RATIO_PLENO
     doc.addImage(recortarFoto(foto.el, RATIO_PLENO, 1800, { x: 0.5, y: 0.15 }), 'JPEG', ML, y - 3, CW, fh, 'fotoCabildo', 'FAST')
     fuente(doc, F.SERIF, 'italic', 8.2, SUB)
-    doc.text('El H. Cabildo de Apizaco en pleno, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
+    doc.text('Integrantes del Honorable Cabildo de Apizaco, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
     y += fh + 7
   }
+  const [desde, hasta] = PERIODO_LARGO.split(' – ')
   y = parrafos(doc, ctx, [
-    'La Sindicatura, las regidurías y las presidencias de comunidad dan cuenta en esta sección de las acciones que reportaron del periodo que se informa, del 1 de septiembre de 2025 al 31 de agosto de 2026. Cada integrante ocupa una página con su logro destacado, el destino de los recursos que reportó y sus acciones agrupadas por tema. Las fechas y los montos son los que entregó cada integrante a la Dirección de Planeación.',
+    'El Honorable Cabildo es el órgano colegiado de gobierno del municipio. En su seno se deliberan y aprueban las decisiones que orientan la administración municipal, y a través de sus comisiones se da seguimiento a los asuntos de interés público. La Sindicatura, las regidurías y las presidencias de comunidad son, además, el vínculo más cercano entre el Ayuntamiento y la población de cada colonia y comunidad.',
+    `Este apartado presenta las principales acciones realizadas por sus integrantes del ${desde} al ${hasta}: el trabajo impulsado desde las comisiones, la gestión y atención en las comunidades, y la aplicación de recursos en obras y apoyos en beneficio de las familias apizaquenses.`,
   ], y, { seccion: SEC_CABILDO, tam: 9.2, gap: 2.5 })
-  // Cada integrante ocupa una sola página: su folio se conoce de antemano. En
-  // el borrador siguen, sin página, quienes no han entregado acciones.
-  const SIN = '[Sin acciones entregadas]'
-  const filas = indice.map(([rotulo, nombre, adscripcion], i) => [rotulo, nombre, adscripcion, String(page + 1 + i)])
-  if (OPC.borrador) faltantes.forEach(([cargo, nombre]) => filas.push([cargo, nombre, SIN, '—']))
-  faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: SIN }))
+  versalitas(doc, 'Integración del Honorable Cabildo', ML, y + 1.5, { tam: 7.5, color: GUINDA, cs: 0.6 })
+  y += 4.5
+  // Cada integrante ocupa una sola página: su folio se conoce de antemano.
+  // Quien no tiene página propia aparece con la celda de página vacía.
+  const filas = indice.map(([cargo, nombre, adscripcion, i]) => [cargo, nombre, adscripcion, i >= 0 ? String(page + 1 + i) : ''])
+  faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'Sin acciones capturadas: no lleva página propia' }))
   tabla(doc, ctx, SEC_CABILDO, GUINDA, {
-    startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisiones o comunidad', 'Página']], body: filas,
-    styles: { font: F.SANS, fontSize: 7.5, cellPadding: { top: 1.05, bottom: 1.05, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
+    startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisión o comunidad', 'Página']], body: filas,
+    styles: { font: F.SANS, fontSize: 7.5, cellPadding: { top: 0.9, bottom: 0.9, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
     columnStyles: { 0: { cellWidth: 50, textColor: SUB }, 1: { cellWidth: 52, fontStyle: 'bold' }, 3: { cellWidth: 15, halign: 'center' } },
-    didParseCell: data => { if (data.section === 'body' && data.row.raw[2] === SIN) data.cell.styles.textColor = SUB },
   })
-  // Si la tabla no cupo en la portadilla, los folios anunciados ya no valen.
-  if (doc.getNumberOfPages() !== page) throw new Error('La portadilla de «Acciones del H. Cabildo» no cupo en una página.')
+  // Si la tabla no cupo en la página, los folios anunciados ya no valen.
+  if (doc.getNumberOfPages() !== page) throw new Error('La página de presentación del Cabildo no cupo en una hoja.')
   for (const f of fichas) paginaCabildo(doc, ctx, f)
   return page
 }

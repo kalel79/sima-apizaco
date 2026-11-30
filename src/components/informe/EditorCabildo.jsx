@@ -309,7 +309,7 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
       <div style={caja}>
         <div style={titulo}>Logro destacado</div>
         <div style={rejilla(260)}>
-          <Input label="Antetítulo (vacío: «Logro destacado»)" value={m.antetitulo} onChange={campo('antetitulo')} />
+          <Input label="Antetítulo (vacío: «Acción principal»)" value={m.antetitulo} onChange={campo('antetitulo')} />
           <Input label="Título (hasta dos renglones)" value={m.titulo} onChange={campo('titulo')} />
         </div>
         <div style={{ height: 8 }} />
