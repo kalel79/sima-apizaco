@@ -12,6 +12,7 @@ import escudoGuindaUrl from '../../assets/informe/escudo_guinda.png?url'
 import logoBlancoUrl   from '../../assets/informe/logo_blanco.png?url'
 import logoGuindaUrl   from '../../assets/informe/logo_guinda.png?url'
 import presidenteUrl   from '../../assets/informe/presidente.jpg?url'
+import cabildoPlenoUrl from '../../assets/informe/cabildo_pleno.jpg?url'
 
 // Familias registradas en jsPDF. Cormorant trae cifras de estilo antiguo (no
 // se pueden cambiar en jsPDF): las cifras van siempre en Sans o SansLight.
@@ -33,6 +34,8 @@ const IMAGENES = {
   logoBlanco: logoBlancoUrl, logoGuinda: logoGuindaUrl,
   // Foto oficial del Presidente Municipal (Mensaje del Presidente).
   fotoPresidente: presidenteUrl,
+  // El H. Cabildo en pleno (portadilla de «Acciones del H. Cabildo»).
+  fotoCabildo: cabildoPlenoUrl,
 }
 
 let cache = null

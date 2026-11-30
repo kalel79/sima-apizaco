@@ -128,7 +128,7 @@ export async function getFotosAcciones(accionIds) {
   if (!accionIds.length) return []
   try {
     return await paginarTodo(() => supabase.from('informe_acciones_fotos')
-      .select('id, accion_id, storage_path, orden, ancho, alto')
+      .select('id, accion_id, storage_path, orden, ancho, alto, cabildo_zona')
       .in('accion_id', accionIds).order('accion_id').order('orden'))
   } catch (e) {
     if (sinTablaFotos(e)) return []
@@ -226,7 +226,7 @@ export async function descargarFotosAcciones(accionIds) {
         const blob = await resp.blob()
         const bmp = await imagenDe(blob)
         if (!porAccion.has(f.accion_id)) porAccion.set(f.accion_id, [])
-        porAccion.get(f.accion_id).push({ orden: f.orden, bmp, huella: await huellaDe(blob) })
+        porAccion.get(f.accion_id).push({ orden: f.orden, zona: f.cabildo_zona || null, bmp, huella: await huellaDe(blob) })
       } catch (_) { /* foto omitida */ }
     }
   }
@@ -316,6 +316,50 @@ export function mensajeErrorHilacion(e) {
   if (m.includes('informe_bloques_titulo_uk')) return 'Ya hay un bloque con ese título en el eje.'
   if (m.includes('informe_bloques_titulo_chk')) return 'El título del bloque debe tener entre 3 y 60 caracteres y no terminar en punto.'
   if (m.includes('no pertenece al eje')) return 'Un logro solo puede ir en un bloque de su propio eje.'
+  return m
+}
+
+// ── Acciones del H. Cabildo (fase_informe_08) ─────────────────────────────────
+// Ficha editorial de cada integrante. Sin la tabla (migración sin aplicar) el
+// Informe sale con la página provisional.
+export async function getFichasCabildo(informeId) {
+  const { data, error } = await supabase.from('informe_cabildo_fichas').select('*').eq('informe_id', informeId).order('orden')
+  if (error) { if (sinTablaFotos(error)) return []; throw error }
+  return data || []
+}
+
+// Guarda la página de un integrante (solo admin/planeación; lo exige la RLS):
+//   ficha:    fila completa de informe_cabildo_fichas (con id si ya existe) o null
+//   acciones: [{ id, cabildo_columna, cabildo_orden, cabildo_titulo, cabildo_destacado, monto_no_capturado }]
+//   fotos:    [{ id, cabildo_zona }]
+// Solo se envía lo que cambió.
+export async function guardarCabildo({ ficha = null, acciones = [], fotos = [] }) {
+  if (ficha) {
+    const { id, ...fila } = ficha
+    const q = id
+      ? supabase.from('informe_cabildo_fichas').update(fila).eq('id', id)
+      : supabase.from('informe_cabildo_fichas').insert(fila)
+    const { data, error } = await q.select('id')
+    if (error) throw error
+    if (!data?.length) throw new Error('No se guardó la ficha: tu usuario no tiene permiso para editarla.')
+  }
+  // Primero se quitan las zonas que se liberan, para no repetir una por error.
+  for (const f of [...fotos].sort((x, y) => (x.cabildo_zona ? 1 : 0) - (y.cabildo_zona ? 1 : 0))) {
+    const { error } = await supabase.from('informe_acciones_fotos').update({ cabildo_zona: f.cabildo_zona }).eq('id', f.id)
+    if (error) throw error
+  }
+  for (const { id, ...cambios } of acciones) {
+    const { error } = await supabase.from('informe_acciones').update(cambios).eq('id', id)
+    if (error) throw error
+  }
+}
+
+export function mensajeErrorCabildo(e) {
+  const m = e?.message || String(e)
+  if (m.includes('informe_cabildo_fichas_uk')) return 'Ese integrante ya tiene ficha.'
+  if (m.includes('informe_cabildo_fichas_textos_chk')) return 'El rótulo debe tener entre 3 y 60 caracteres y el nombre no puede quedar vacío.'
+  if (m.includes('informe_cabildo_fichas_listas_chk')) return 'La página admite hasta 3 cifras en la banda, 2 en el destacado, 4 rubros y 3 columnas.'
+  if (m.includes('informe_acciones_cabildo_chk')) return 'Un título corto debe tener entre 3 y 90 caracteres y no terminar en punto; «monto no capturado» solo aplica a acciones con monto 0.'
   return m
 }
 

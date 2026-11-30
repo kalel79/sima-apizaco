@@ -4,8 +4,9 @@ import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
+import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, renglonPortadilla } from './informeCabildo.js'
 import {
-  portadaPrincipal, indice, presentacion, mensajePresidente, cabildo, gabinete,
+  portadaPrincipal, indice, presentacion, mensajePresidente, cabildo, accionesCabildo, gabinete,
   resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
   opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
@@ -35,19 +36,34 @@ function textoCorte(corte) {
 // bloques:           filas de informe_bloques con eje_codigo (fase_informe_06)
 // textosEje:         { código de eje: { entradilla, cierre } }
 // progDe:            { indicador_id: programa_pmd_id }, para la portada del eje
+// fichasCabildo:     filas de informe_cabildo_fichas (fase_informe_08)
 export async function generarInformeGobierno({
   ejes: ejesBase, indicadoresPorEje, pmdProgramas, acciones: accionesBase = [], catalogo: catalogoBase = [], fotosPorAccion = new Map(), corte, borrador = false, metasAgenda = {},
-  bloques = [], textosEje = {}, progDe = {},
+  bloques = [], textosEje = {}, progDe = {}, fichasCabildo = [],
 }) {
   const ejes = conColor(ejesBase), catalogo = conColor(catalogoBase)
   // Montos con signo de peso y el mismo formato en todo el documento.
-  const acciones = accionesBase.map(accionConFormato)
+  // Las acciones de la Sindicatura, las regidurías y las presidencias de
+  // comunidad no son logros de eje: van en «Acciones del H. Cabildo», una
+  // página por integrante.
+  const todas = accionesBase.map(accionConFormato)
+  const acciones = todas.filter(a => !esCabildo(a))
+  const delCabildo = integrantesConFicha(todas, fichasCabildo)
   // La versión final no se publica con logros fuera de un bloque narrativo: en
   // el borrador salen al final de su eje, bajo «Sin clasificar».
   const idsBloque = new Set(bloques.filter(b => b.activo !== false).map(b => b.id))
   const sinBloque = acciones.filter(a => !idsBloque.has(a.bloque_id))
   if (!borrador && sinBloque.length) {
     throw new Error(`Hay ${sinBloque.length} logro(s) sin bloque narrativo (${sinBloque.slice(0, 8).map(a => `#${a.id}`).join(', ')}${sinBloque.length > 8 ? '…' : ''}). Asígnalos antes de generar la versión final.`)
+  }
+  // «Acciones del H. Cabildo» tampoco se publica incompleta: integrantes del
+  // directorio sin acciones, textos entre corchetes o montos sin capturar. En
+  // el borrador salen en la portadilla y en «Pendientes de captura».
+  const faltanCabildo = delCabildo.length ? faltantesCabildo(delCabildo) : []
+  if (!borrador && delCabildo.length) {
+    if (faltanCabildo.length) throw new Error(`«Acciones del H. Cabildo» está incompleta: ${faltanCabildo.length} integrante(s) sin acciones entregadas (${faltanCabildo.map(([c, n]) => `${c}, ${n}`).join('; ')}).`)
+    const pend = pendientesCabildo(delCabildo)
+    if (pend.length) throw new Error(`«Acciones del H. Cabildo» tiene ${pend.length} pendiente(s): ${pend.slice(0, 8).join('; ')}${pend.length > 8 ? '…' : ''}.`)
   }
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true })
   const imgs = await prepararRecursos(doc)
@@ -81,9 +97,14 @@ export async function generarInformeGobierno({
   const logros = logrosDelAnio(acciones, ordenEje)
   if (logros.length) entradas.push({ label: 'Los logros del año', page: await diezLogros(doc, ctx, logros, datos) })
   entradas.push({ label: 'Integrantes del H. Cabildo', page: cabildo(doc, ctx) })
-  // "Acciones del H. Cabildo" y "Datos financieros" aún no tienen contenido en
-  // SIMA: se omiten en lugar de publicarse como recuadros vacíos.
+  // "Datos financieros" aún no tiene contenido en SIMA: se omite en lugar de
+  // publicarse como recuadro vacío.
   entradas.push({ label: 'Gabinete Municipal', page: gabinete(doc, ctx) })
+  // Después del Gabinete: portadilla y una página por integrante, en orden protocolario.
+  if (delCabildo.length) entradas.push({
+    label: 'Acciones del H. Cabildo',
+    page: await accionesCabildo(doc, ctx, delCabildo.map(p => fichaCabildo(p, fotosPorAccion)), { indice: delCabildo.map(renglonPortadilla), faltantes: faltanCabildo }),
+  })
 
   const pmdPorEje = {}
   pmdProgramas.forEach(p => {

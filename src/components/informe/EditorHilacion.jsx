@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUp, ArrowDown, Plus, Trash2, Save, RotateCcw } from 'lu
 import { C, FS } from '../../theme.js'
 import { Spinner, ErrMsg, Button, Input } from '../ui.jsx'
 import { getEjesInforme, getBloquesInforme, getTextosEjeInforme, guardarHilacionEje, mensajeErrorHilacion } from '../../lib/informe.js'
+import { esCabildo } from '../../utils/informeCabildo.js'
 
 // Editor de la hilación del Informe (admin/planeación). Por eje: entradilla,
 // cierre y sus bloques narrativos en orden; dentro de cada bloque, las áreas
@@ -25,7 +26,7 @@ function areasDe(logros) {
 }
 
 function modeloEje(eje, bloquesBD, textosBD, acciones) {
-  const delEje = acciones.filter(a => a.eje_codigo === eje.codigo && a.incluir_en_informe)
+  const delEje = acciones.filter(a => a.eje_codigo === eje.codigo && a.incluir_en_informe && !esCabildo(a))
   const bloques = bloquesBD.filter(b => b.eje_id === eje.id && b.activo !== false).sort((x, y) => x.orden - y.orden || x.id - y.id)
   const ids = new Set(bloques.map(b => b.id))
   return {
@@ -84,7 +85,7 @@ export default function EditorHilacion({ informe, acciones, onCerrar, onCambio }
   // Solo los ejes que tienen logros incluidos llevan capítulo.
   const ejesConLogros = useMemo(() => {
     const n = {}
-    acciones.forEach(a => { if (a.incluir_en_informe) n[a.eje_codigo] = (n[a.eje_codigo] || 0) + 1 })
+    acciones.forEach(a => { if (a.incluir_en_informe && !esCabildo(a)) n[a.eje_codigo] = (n[a.eje_codigo] || 0) + 1 })
     return ejes.filter(e => n[e.codigo]).map(e => ({ ...e, logros: n[e.codigo] }))
   }, [ejes, acciones])
 

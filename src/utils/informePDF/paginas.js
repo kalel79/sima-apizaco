@@ -405,6 +405,227 @@ export function gabinete(doc, ctx) {
   return page
 }
 
+// ── Acciones del H. Cabildo ──────────────────────────────────────────────────
+// Página ejecutiva de un integrante (informeCabildo.js arma la ficha). Cinco
+// zonas bajo el encabezado corrido: banda guinda con rótulo, nombre y cifras;
+// logro destacado con su fotografía; en qué se invirtió (barra proporcional o
+// recuadros); y las acciones en columnas temáticas, cada una con su foto.
+//   ficha = { rotulo, nombre, adscripcion, cifras: [[valor, rótulo]],
+//     destacado: { antetitulo, titulo, texto, cifras, foto, pie },
+//     inversion: { total, rubros: [{ monto, nombre }] } | null,
+//     columnas: [{ titulo, foto, etiquetaFoto, resumen, compacta, acciones: [{ titulo, detalle, monto }] }] }
+// `foto` es la imagen ya cargada (o null). Medidas del diseño en puntos.
+const CB = {
+  MX: 36 * (25.4 / 72), DORADO: [201, 169, 97], DORADO_TXT: [227, 205, 151], ROSA: [180, 86, 106],
+  FONDO: [247, 242, 234], LINEA: [236, 230, 226], Y_BANDA: 20.5, H_BANDA: 135 * (25.4 / 72),
+}
+const SEC_CABILDO = 'Acciones del H. Cabildo'
+
+// Fotografía recortada para llenar su caja. Sin foto: en el borrador, un
+// recuadro punteado con su rótulo (y la anotación en pendientes); en la
+// versión final no se dibuja nada. Devuelve si ocupó el espacio.
+function fotoCabildo(doc, ctx, foto, x, y, w, h, rotulo, integrante) {
+  if (foto) { doc.addImage(fotoPDF(foto, w / h, w), 'JPEG', x, y, w, h, undefined, 'FAST'); return true }
+  ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: integrante, campo: 'Fotografía', marca: `[${rotulo}]` })
+  if (!OPC.borrador) return false
+  relleno(doc, CB.FONDO); doc.rect(x, y, w, h, 'F')
+  trazo(doc, SUB); doc.setLineWidth(0.25); doc.setLineDashPattern([1.2, 1.2], 0); doc.rect(x, y, w, h, 'S'); doc.setLineDashPattern([], 0)
+  const ls = lineas(doc, `[${rotulo}]`, w - 6, F.SANS, 'normal', 7.5)
+  fuente(doc, F.SANS, 'normal', 7.5, SUB)
+  ls.forEach((l, i) => doc.text(l, x + w / 2, y + h / 2 + (i - (ls.length - 1) / 2) * 3.4, { align: 'center' }))
+  return true
+}
+
+function paginaCabildo(doc, ctx, f) {
+  const MX = CB.MX, AW = W - MX * 2
+  nuevaPagina(doc, ctx, SEC_CABILDO)
+  const pend = (campo, t) => (String(t ?? '').match(PENDIENTE) || []).forEach(m =>
+    ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: f.nombre, campo, marca: m }))
+
+  // ── Zona B · Banda del titular ──
+  let y = CB.Y_BANDA
+  relleno(doc, GUINDA); doc.rect(0, y, W, CB.H_BANDA, 'F')
+  versalitas(doc, f.rotulo, MX, y + 10.5, { tam: 7.5, color: CB.DORADO_TXT, cs: 0.7 })
+  ajustar(doc, f.nombre, F.SERIF, 'normal', 32, AW, 26)
+  doc.setTextColor(255, 255, 255); doc.text(f.nombre, MX, y + 23.5)
+  if (f.adscripcion) {
+    ajustar(doc, f.adscripcion, F.SANS, 'normal', 10.5, AW, 8.5)
+    doc.setTextColor(255, 255, 255); nuevoCampo(); texto(doc, f.adscripcion, MX, y + 30.5); pend('Adscripción', f.adscripcion)
+  }
+  // Cifras a la derecha, alineadas abajo, con filete dorado a la izquierda.
+  const TAM_ROT = 5.8, CS_ROT = 0.55
+  const anchoRot = t => { fuente(doc, F.SANS, 'bold', TAM_ROT); const s = String(t).toUpperCase(); return doc.getTextWidth(s) + CS_ROT * (s.length - 1) }
+  let xc = W - MX
+  ;[...(f.cifras || [])].reverse().forEach(([v, l]) => {
+    fuente(doc, F.SERIF, 'normal', 25)
+    const w = Math.max(doc.getTextWidth(String(v)), anchoRot(l)) + 4
+    xc -= w
+    relleno(doc, CB.DORADO); doc.rect(xc, y + CB.H_BANDA - 18.4, 0.55, 13.6, 'F')
+    fuente(doc, F.SERIF, 'normal', 25, BLANCO); nuevoCampo(); texto(doc, String(v), xc + 2.6, y + CB.H_BANDA - 10.6)
+    versalitas(doc, l, xc + 2.6, y + CB.H_BANDA - 5.4, { tam: TAM_ROT, color: CB.DORADO_TXT, cs: CS_ROT })
+    pend('Cifra de la banda', v)
+    xc -= 7
+  })
+  y += CB.H_BANDA + 5
+
+  // ── Zona C · Logro destacado ──
+  const d = f.destacado
+  const FW = 225 * PT, FH = 138 * PT, H_C = FH + 5.5
+  if (d) {
+    const hay = fotoCabildo(doc, ctx, d.foto, MX, y, FW, FH, 'Fotografía 1 · logro destacado', f.nombre)
+    if (hay && d.pie) {
+      // El pie va en un solo renglón: reduce su cuerpo antes de cortarse.
+      ajustar(doc, d.pie, F.SERIF, 'italic', 8.2, FW, 6.8)
+      const tp = doc.getFontSize(), lp = lineas(doc, d.pie, FW, F.SERIF, 'italic', tp).slice(0, 1)
+      fuente(doc, F.SERIF, 'italic', tp, SUB); nuevoCampo(); lp.forEach(l => texto(doc, l, MX, y + FH + 3.6)); pend('Pie de foto', d.pie)
+    }
+    const x = hay ? MX + FW + 6.5 : MX, w = W - MX - x
+    versalitas(doc, d.antetitulo || 'Logro destacado', x, y + 2.6, { tam: 6.8, color: GUINDA, cs: 0.6 })
+    const lt = lineas(doc, d.titulo, w, F.SERIF, 'normal', 20).slice(0, 2)
+    fuente(doc, F.SERIF, 'normal', 20, TINTA); nuevoCampo()
+    lt.forEach((l, i) => texto(doc, l, x, y + 11 + i * 7.4)); pend('Título del destacado', d.titulo)
+    let yt = y + 11 + (lt.length - 1) * 7.4 + 6.2
+    // El párrafo reduce su cuerpo hasta caber sobre las cifras del logro.
+    const yCif = y + FH - 7.4
+    let tam = 9.6, lp = []
+    do { lp = lineas(doc, d.texto, w, F.SANS, 'normal', tam); if (yt + (lp.length - 1) * altoLinea(tam, 1.38) <= yCif - 2.2 || tam <= 7.6) break; tam -= 0.2 } while (true)
+    fuente(doc, F.SANS, 'normal', tam, [58, 46, 48]); nuevoCampo()
+    lp.forEach((l, i) => renglon(doc, l, x, yt + i * altoLinea(tam, 1.38), w, i < lp.length - 1)); pend('Texto del destacado', d.texto)
+    ;(d.cifras || []).slice(0, 2).forEach(([v, l], i) => {
+      const xx = x + i * (w / 2)
+      fuente(doc, F.SANS, 'bold', 13, GUINDA); nuevoCampo(); texto(doc, String(v), xx, yCif + 4.6)
+      versalitas(doc, l, xx, yCif + 8.6, { tam: 5.8, color: SUB, cs: 0.5 }); pend('Cifra del destacado', v)
+    })
+    y += H_C + 4.5
+  }
+
+  // ── Zona D · En qué se invirtió ──
+  const inv = f.inversion
+  if (inv?.rubros?.length) {
+    trazo(doc, CB.LINEA); doc.setLineWidth(0.25); doc.line(MX, y - 2, W - MX, y - 2)
+    versalitas(doc, 'En qué se invirtió', MX, y + 3, { tam: 6.8, color: GUINDA, cs: 0.6 })
+    const tt = `Total reportado: ${pesos(inv.total)}`
+    fuente(doc, F.SANS, 'bold', 8.5, TINTA); doc.text(tt, W - MX, y + 3, { align: 'right' })
+    const colores = [GUINDA, CB.ROSA, CB.DORADO]
+    const comparables = inv.rubros.every(r => r.monto >= inv.total * 0.1)
+    if (comparables) {
+      const GAP = 0.8, util = AW - GAP * (inv.rubros.length - 1)
+      let x = MX
+      inv.rubros.forEach((r, i) => {
+        const w = util * r.monto / inv.total
+        relleno(doc, colores[i % 3]); doc.rect(x, y + 6.5, w, 9 * PT, 'F')
+        fuente(doc, F.SANS, 'bold', 9.5, TINTA); doc.text(pesos(r.monto), x, y + 15)
+        const ln = lineas(doc, r.nombre, Math.max(w - 2, 30), F.SANS, 'normal', 8).slice(0, 2)
+        fuente(doc, F.SANS, 'normal', 8, SUB); nuevoCampo(); ln.forEach((l, k) => texto(doc, l, x, y + 18.6 + k * 3.3))
+        x += w + GAP
+      })
+    } else {
+      const GAP = 4, w = (AW - GAP * (inv.rubros.length - 1)) / inv.rubros.length
+      inv.rubros.forEach((r, i) => {
+        const x = MX + i * (w + GAP)
+        relleno(doc, CB.FONDO); doc.rect(x, y + 5.5, w, 15.5, 'F')
+        relleno(doc, colores[i % 3]); doc.rect(x, y + 5.5, 0.7, 15.5, 'F')
+        fuente(doc, F.SERIF, 'normal', 17, GUINDA); doc.text(pesos(r.monto), x + 3.5, y + 12.6)
+        const ln = lineas(doc, r.nombre, w - 6, F.SANS, 'normal', 8).slice(0, 2)
+        fuente(doc, F.SANS, 'normal', 8, SUB); nuevoCampo(); ln.forEach((l, k) => texto(doc, l, x + 3.5, y + 16.3 + k * 3.2))
+      })
+    }
+    y += 75 * PT - 1.5
+  }
+
+  // ── Zona E · Acciones en columnas temáticas ──
+  const cols = (f.columnas || []).filter(c => c.acciones?.length)
+  if (cols.length) {
+    const GAP = 16 * PT, cw = (AW - GAP * (cols.length - 1)) / cols.length, FH_COL = 78 * PT
+    const colores = [GUINDA, CB.ROSA, CB.DORADO]
+    // Las listas se compactan (cuerpo y separación) hasta caber sobre el pie.
+    const hayFoto = c => !!c.foto || OPC.borrador
+    const altoCol = (c, k) => (hayFoto(c) ? FH_COL + 2.2 : 0) + 10 + lineas(doc, c.titulo, cw, F.SERIF, 'normal', 14).slice(0, 2).length * 5.2 - 5.2 + (c.compacta
+      ? (c.resumen ? 6.3 : 0) + Math.min(8, c.acciones.length) * 5.6 * k
+      : c.acciones.slice(0, 5).reduce((t, a) => t + ((lineas(doc, sinPunto(a.titulo), cw, F.SANS, 'bold', 8.5 * k).slice(0, 2).length - 1) * 3.5 + 9.6) * k, 0))
+    let fe = 1
+    while (fe > 0.84 && Math.max(...cols.map(c => altoCol(c, fe))) > PIE - y) fe -= 0.02
+    cols.forEach((c, i) => {
+      const x = MX + i * (cw + GAP)
+      let yy = y
+      if (fotoCabildo(doc, ctx, c.foto, x, yy, cw, FH_COL, c.etiquetaFoto || `Fotografía ${i + 2} · ${c.titulo.toLowerCase()}`, f.nombre)) yy += FH_COL + 2.2
+      relleno(doc, colores[i % 3]); doc.rect(x, yy, cw, 2 * PT, 'F')
+      const lt = lineas(doc, c.titulo, cw, F.SERIF, 'normal', 14).slice(0, 2)
+      fuente(doc, F.SERIF, 'normal', 14, TINTA); nuevoCampo()
+      lt.forEach((l, k) => texto(doc, l, x, yy + 6.6 + k * 5.2))
+      yy += 6.6 + (lt.length - 1) * 5.2 + 3.4
+      if (c.compacta) {
+        // Lista compacta: frase de resumen y una línea por acción con su monto.
+        if (c.resumen) {
+          const lr = lineas(doc, c.resumen, cw, F.SERIF, 'italic', 9).slice(0, 2)
+          fuente(doc, F.SERIF, 'italic', 9, SUB); nuevoCampo(); lr.forEach((l, k) => texto(doc, l, x, yy + 2.6 + k * 3.7))
+          yy += lr.length * 3.7 + 2.6
+        }
+        c.acciones.slice(0, 8).forEach(a => {
+          trazo(doc, CB.LINEA); doc.setLineWidth(0.2); doc.line(x, yy, x + cw, yy)
+          // Sin monto: «sin costo» o «[monto no capturado]», en gris y más chico.
+          const conMonto = a.monto > 0, m = conMonto ? pesos(a.monto) : (a.nota || '')
+          fuente(doc, F.SANS, conMonto ? 'bold' : 'normal', conMonto ? 8 : 6.8, conMonto ? TINTA : SUB); const wm = m ? doc.getTextWidth(m) + 2 : 0
+          if (m) { doc.text(m, x + cw, yy + 3.9, { align: 'right' }); if (!conMonto) pend('Monto', m) }
+          ajustar(doc, sinPunto(a.titulo), F.SANS, 'normal', 8, cw - wm, 6.6)
+          doc.setTextColor(TINTA[0], TINTA[1], TINTA[2]); nuevoCampo(); texto(doc, sinPunto(a.titulo), x, yy + 3.9); pend('Acción', a.titulo)
+          yy += 5.6 * fe
+        })
+      } else {
+        c.acciones.slice(0, 5).forEach((a, k) => {
+          if (k) { trazo(doc, CB.LINEA); doc.setLineWidth(0.2); doc.line(x, yy, x + cw, yy) }
+          const la = lineas(doc, sinPunto(a.titulo), cw, F.SANS, 'bold', 8.5 * fe).slice(0, 2)
+          fuente(doc, F.SANS, 'bold', 8.5 * fe, TINTA); nuevoCampo()
+          la.forEach((l, j) => texto(doc, l, x, yy + (3.7 + j * 3.5) * fe)); pend('Acción', a.titulo)
+          yy += (3.7 + (la.length - 1) * 3.5) * fe
+          fuente(doc, F.SANS, 'normal', 8 * fe, SUB); nuevoCampo(); texto(doc, a.detalle || '', x, yy + 3.6 * fe); pend('Acción', a.detalle)
+          yy += 5.9 * fe
+        })
+      }
+    })
+  }
+  return doc.getNumberOfPages()
+}
+
+// Portadilla de la sección y una página por ficha, en el orden recibido. La
+// portadilla lleva la fotografía del Cabildo en pleno, la presentación y la
+// tabla de integrantes con su página.
+// indice: [[rótulo, nombre, adscripción]] de cada ficha; faltantes: [[cargo,
+// nombre]] del directorio sin acciones (solo se listan en el borrador).
+// Devuelve la página de la portadilla.
+export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes = [] } = {}) {
+  let y = nuevaPagina(doc, ctx, SEC_CABILDO)
+  const page = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, 'H. Ayuntamiento de Apizaco · 2024 – 2027', SEC_CABILDO)
+  const foto = ctx.imgs.fotoCabildo
+  if (foto) {
+    const RATIO_PLENO = 2.7, fh = CW / RATIO_PLENO
+    doc.addImage(recortarFoto(foto.el, RATIO_PLENO, 1800, { x: 0.5, y: 0.15 }), 'JPEG', ML, y - 3, CW, fh, 'fotoCabildo', 'FAST')
+    fuente(doc, F.SERIF, 'italic', 8.2, SUB)
+    doc.text('El H. Cabildo de Apizaco en pleno, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
+    y += fh + 7
+  }
+  y = parrafos(doc, ctx, [
+    'La Sindicatura, las regidurías y las presidencias de comunidad dan cuenta en esta sección de las acciones que reportaron del periodo que se informa, del 1 de septiembre de 2025 al 31 de agosto de 2026. Cada integrante ocupa una página con su logro destacado, el destino de los recursos que reportó y sus acciones agrupadas por tema. Las fechas y los montos son los que entregó cada integrante a la Dirección de Planeación.',
+  ], y, { seccion: SEC_CABILDO, tam: 9.2, gap: 2.5 })
+  // Cada integrante ocupa una sola página: su folio se conoce de antemano. En
+  // el borrador siguen, sin página, quienes no han entregado acciones.
+  const SIN = '[Sin acciones entregadas]'
+  const filas = indice.map(([rotulo, nombre, adscripcion], i) => [rotulo, nombre, adscripcion, String(page + 1 + i)])
+  if (OPC.borrador) faltantes.forEach(([cargo, nombre]) => filas.push([cargo, nombre, SIN, '—']))
+  faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: SIN }))
+  tabla(doc, ctx, SEC_CABILDO, GUINDA, {
+    startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisiones o comunidad', 'Página']], body: filas,
+    styles: { font: F.SANS, fontSize: 7.5, cellPadding: { top: 1.05, bottom: 1.05, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
+    columnStyles: { 0: { cellWidth: 50, textColor: SUB }, 1: { cellWidth: 52, fontStyle: 'bold' }, 3: { cellWidth: 15, halign: 'center' } },
+    didParseCell: data => { if (data.section === 'body' && data.row.raw[2] === SIN) data.cell.styles.textColor = SUB },
+  })
+  // Si la tabla no cupo en la portadilla, los folios anunciados ya no valen.
+  if (doc.getNumberOfPages() !== page) throw new Error('La portadilla de «Acciones del H. Cabildo» no cupo en una página.')
+  for (const f of fichas) paginaCabildo(doc, ctx, f)
+  return page
+}
+
 // ── Portada de eje ───────────────────────────────────────────────────────────
 // Arriba, el diagrama conceptual del eje (pictograma central y sus programas
 // del PMD); abajo, numeral, nombre, descripción y cifras.

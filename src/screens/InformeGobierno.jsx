@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Plus, Lock, LockOpen, Table2, ArrowLeft, ListOrdered } from 'lucide-react'
+import { Plus, Lock, LockOpen, Table2, ArrowLeft, ListOrdered, Landmark } from 'lucide-react'
 import { C, FS } from '../theme.js'
 import { Spinner, ErrMsg, Button } from '../components/ui.jsx'
 import FormAccionInforme from '../components/informe/FormAccionInforme.jsx'
 import ListaAccionesInforme from '../components/informe/ListaAccionesInforme.jsx'
 import EditorHilacion from '../components/informe/EditorHilacion.jsx'
+import EditorCabildo from '../components/informe/EditorCabildo.jsx'
+import { esCabildo } from '../utils/informeCabildo.js'
 import {
   getInformeActual, getAccionesInforme, getIndicadoresInforme, getAreasInforme,
   setCapturaAbierta, anioMIRInforme, faltantesLogro,
@@ -34,6 +36,7 @@ export default function InformeGobierno({ areaIdPropia, isEnlace, isAdmin, isPla
   const [aviso, setAviso] = useState(null)
   const [ocupado, setOcupado] = useState(false)
   const [hilacion, setHilacion] = useState(false)     // editor de bloques narrativos (admin/planeación)
+  const [cabildo, setCabildo] = useState(false)       // editor de las páginas del Cabildo (admin/planeación)
 
   useEffect(() => { if (isEnlace) setAreaSel(areaIdPropia) }, [isEnlace, areaIdPropia])
 
@@ -118,6 +121,9 @@ export default function InformeGobierno({ areaIdPropia, isEnlace, isAdmin, isPla
   if (esPlaneacion && hilacion) {
     return <EditorHilacion informe={informe} acciones={acciones} onCerrar={() => setHilacion(false)} onCambio={cargar} />
   }
+  if (esPlaneacion && cabildo) {
+    return <EditorCabildo informe={informe} acciones={acciones} onCerrar={() => setCabildo(false)} onCambio={cargar} />
+  }
 
   return (
     <div>
@@ -145,6 +151,9 @@ export default function InformeGobierno({ areaIdPropia, isEnlace, isAdmin, isPla
           </Button>
           <Button variant="morado" icon={ListOrdered} disabled={!acciones.length} onClick={() => setHilacion(true)}>
             Hilación del Informe
+          </Button>
+          <Button variant="morado" icon={Landmark} disabled={!acciones.some(a => esCabildo(a) && a.incluir_en_informe)} onClick={() => setCabildo(true)}>
+            Acciones del H. Cabildo
           </Button>
         </div>
       )}
