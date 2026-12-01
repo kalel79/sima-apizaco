@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, Save, RotateCcw } from 'lucide-react'
 import { C, FS } from '../../theme.js'
 import { Spinner, ErrMsg, Button, Input } from '../ui.jsx'
-import { getFichasCabildo, getFotosAcciones, urlsFotos, guardarCabildo, mensajeErrorCabildo } from '../../lib/informe.js'
+import { getFichasCabildo, getFotosAcciones, urlsFotos, guardarCabildo, mensajeErrorCabildo, PUNTOS_FOCALES } from '../../lib/informe.js'
 import { integrantesConFicha, ordenProtocolo, accionesDeColumna, notaMonto, esRegiduria, MAX_LISTA, MAX_COMPACTA, ZONAS_FOTO } from '../../utils/informeCabildo.js'
 
 // Editor de «Acciones del H. Cabildo» (admin/planeación). Por integrante: la
@@ -33,7 +33,7 @@ function modelo(p, fotosBD, ordenNuevo) {
       ...[1, 2, 3].flatMap(n => accionesDeColumna(p.acciones, n).map(fila(n))),
       ...p.acciones.filter(a => !a.cabildo_columna).sort(porFecha).map(fila(0)),
     ],
-    fotos: fotosBD.filter(x => ids.has(x.accion_id)).map(x => ({ ...x, zona: x.cabildo_zona || 0 })),
+    fotos: fotosBD.filter(x => ids.has(x.accion_id)).map(x => ({ ...x, zona: x.cabildo_zona || 0, foco: x.punto_focal || '' })),
   }
 }
 
@@ -185,6 +185,9 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
     cambiar(x => { const y = x.acc.find(z => z.a.id === id); return { ...x, acc: [...x.acc.filter(z => z !== y), { ...y, col }] } })
   }
   // Una zona solo puede tener una fotografía por integrante.
+  function ponerFoco(id, foco) {
+    setM(prev => ({ ...prev, fotos: prev.fotos.map(f => f.id === id ? { ...f, foco } : f) })); setSucio(true)
+  }
   function ponerZona(id, zona) {
     cambiar(x => ({ ...x, fotos: x.fotos.map(f => f.id === id ? { ...f, zona } : zona && f.zona === zona ? { ...f, zona: 0 } : f) }))
   }
@@ -199,7 +202,10 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
       // La posición guardada puede no coincidir con la mostrada si faltaba el orden.
       const real = Object.fromEntries(p.acciones.map(a => [a.id, a]))
       const accs = filasAcciones(m).filter(f => JSON.stringify(f) !== antes[f.id] || (real[f.id].cabildo_orden ?? null) !== f.cabildo_orden)
-      const fotos = m.fotos.filter(f => (f.zona || null) !== (f.cabildo_zona || null)).map(f => ({ id: f.id, cabildo_zona: f.zona || null }))
+      const fotos = m.fotos.map(f => ({ id: f.id,
+        ...((f.zona || null) !== (f.cabildo_zona || null) ? { cabildo_zona: f.zona || null } : {}),
+        ...('punto_focal' in f && (f.foco || null) !== (f.punto_focal || null) ? { punto_focal: f.foco || null } : {}),
+      })).filter(f => Object.keys(f).length > 1)
       await guardarCabildo({
         ficha: cambioFicha ? { ...nueva, id: p.ficha?.id || null, informe_id: informe.id, area_id: p.area_id, clave: p.clave } : null,
         acciones: accs, fotos,
@@ -382,12 +388,18 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
                 <option value={0}>— No se usa —</option>
                 {ZONAS_FOTO.map((z, i) => <option key={z} value={i + 1}>{i + 1}. {z}</option>)}
               </select>
+              {'punto_focal' in f && (
+                <select style={{ ...sel, width: '100%', marginTop: 3 }} value={f.foco} aria-label="Punto focal de la fotografía" title="Hacia dónde se ancla el recorte, si el marco pide recortar la foto"
+                  onChange={e => ponerFoco(f.id, e.target.value)}>
+                  {PUNTOS_FOCALES.map(([v, t]) => <option key={v} value={v}>Punto focal: {t.toLowerCase()}</option>)}
+                </select>
+              )}
             </div>
           ))}
         </div>
         <div style={nota}>
           Las fotografías se suben en cada acción, dentro de Sindicatura, Regidurías o Presidencias de Comunidad. La página usa cuatro: una por zona.
-          Las verticales se recortan al formato apaisado.
+          Ninguna se deforma: si el marco pediría recortar más de 12 %, la foto va completa sobre un fondo neutro (las verticales, siempre).
         </div>
       </div>
 

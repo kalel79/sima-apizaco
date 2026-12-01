@@ -180,12 +180,12 @@ export function recortarFoto(bmp, ratio, maxAncho = 1400, foco = { x: 0.5, y: 0.
 // calidad 0.74. La misma foto con el mismo recorte se procesa una vez.
 export const PPP_FOTO = 150, CALIDAD_FOTO = 0.74
 const cacheFotos = new WeakMap()
-export function fotoPDF(bmp, ratio, anchoMm) {
+export function fotoPDF(bmp, ratio, anchoMm, foco) {
   const px = Math.max(240, Math.min(1800, Math.round(anchoMm / 25.4 * PPP_FOTO)))
-  const clave = `${ratio.toFixed(3)}|${px}`
+  const clave = `${ratio.toFixed(3)}|${px}|${foco ? `${foco.x},${foco.y}` : ''}`
   let m = cacheFotos.get(bmp)
   if (!m) cacheFotos.set(bmp, m = new Map())
-  if (!m.has(clave)) m.set(clave, recortarFoto(bmp, ratio, px, undefined, CALIDAD_FOTO))
+  if (!m.has(clave)) m.set(clave, recortarFoto(bmp, ratio, px, foco, CALIDAD_FOTO))
   return m.get(clave)
 }
 

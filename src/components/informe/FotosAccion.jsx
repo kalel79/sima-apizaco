@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { C, FS } from '../../theme.js'
-import { subirFotoAccion, borrarFotoAccion, FOTOS_MAX } from '../../lib/informe.js'
+import { subirFotoAccion, borrarFotoAccion, guardarPuntoFocal, FOTOS_MAX, PUNTOS_FOCALES } from '../../lib/informe.js'
 
 // Fotografías de una acción (fase_informe_02). fotos: filas de
 // informe_acciones_fotos con su URL firmada en `url`. Las sube el enlace con
@@ -29,6 +29,11 @@ export default function FotosAccion({ accion, fotos, puedeEditar, onCambio }) {
     }
   }
 
+  async function ponerFoco(f, punto) {
+    setOcupado(true); setError(null)
+    try { await guardarPuntoFocal(f.id, punto); onCambio() } catch (e) { setError(e.message) } finally { setOcupado(false) }
+  }
+
   async function borrar(f) {
     setOcupado(true); setError(null)
     try { await borrarFotoAccion(f); onCambio() } catch (e) { setError(e.message) } finally { setOcupado(false); setConfirmar(null) }
@@ -45,7 +50,8 @@ export default function FotosAccion({ accion, fotos, puedeEditar, onCambio }) {
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {fotos.map(f => (
-          <div key={f.id} style={caja}>
+          <div key={f.id} style={{ flex: 'none' }}>
+          <div style={caja}>
             {f.url && <img src={f.url} alt={`Foto ${f.orden} de la acción`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
             {puedeEditar && (
               confirmar === f.id ? (
@@ -60,6 +66,15 @@ export default function FotosAccion({ accion, fotos, puedeEditar, onCambio }) {
                 </button>
               )
             )}
+          </div>
+          {puedeEditar && 'punto_focal' in f && (
+            <select value={f.punto_focal || ''} disabled={ocupado} aria-label={`Punto focal de la foto ${f.orden}`}
+              title="Hacia dónde se ancla el recorte en el PDF, si el marco pide recortar la foto"
+              onChange={e => ponerFoco(f, e.target.value)}
+              style={{ display: 'block', width: 92, marginTop: 3, background: C.bgPanel, color: C.txtMuted, border: `1px solid ${C.border}`, borderRadius: 4, fontSize: FS.xxs, fontFamily: 'inherit', padding: '1px 2px' }}>
+              {PUNTOS_FOCALES.map(([v, t]) => <option key={v} value={v}>{v ? `Foco: ${t.toLowerCase()}` : 'Foco: auto'}</option>)}
+            </select>
+          )}
           </div>
         ))}
         {puedeEditar && fotos.length < FOTOS_MAX && (

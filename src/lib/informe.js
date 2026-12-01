@@ -124,16 +124,31 @@ export const FOTOS_MAX = 2
 // siguen funcionando, solo que sin fotos.
 const sinTablaFotos = e => ['42P01', 'PGRST205'].includes(e?.code)
 
+// Punto focal de una foto: hacia dónde se ancla su recorte en el PDF cuando el
+// marco pide recortarla. Vacío = automático (fase_informe_26).
+export const PUNTOS_FOCALES = [['', 'Automático'], ['arriba', 'Arriba'], ['centro', 'Centro'], ['abajo', 'Abajo']]
+// Antes de aplicar fase_informe_26 la columna no existe: todo sigue en automático.
+const sinPuntoFocal = e => ['42703', 'PGRST204'].includes(e?.code) || /punto_focal/.test(e?.message || '')
+
 export async function getFotosAcciones(accionIds) {
   if (!accionIds.length) return []
+  const pedir = campos => paginarTodo(() => supabase.from('informe_acciones_fotos')
+    .select(campos).in('accion_id', accionIds).order('accion_id').order('orden'))
+  const BASE = 'id, accion_id, storage_path, orden, ancho, alto, cabildo_zona'
   try {
-    return await paginarTodo(() => supabase.from('informe_acciones_fotos')
-      .select('id, accion_id, storage_path, orden, ancho, alto, cabildo_zona')
-      .in('accion_id', accionIds).order('accion_id').order('orden'))
+    return await pedir(`${BASE}, punto_focal`)
   } catch (e) {
     if (sinTablaFotos(e)) return []
+    if (sinPuntoFocal(e)) return pedir(BASE)
     throw e
   }
+}
+
+// Guarda el punto focal de una foto ('' o null = automático).
+export async function guardarPuntoFocal(fotoId, punto) {
+  const { data, error } = await supabase.from('informe_acciones_fotos').update({ punto_focal: punto || null }).eq('id', fotoId).select('id')
+  if (error) throw sinPuntoFocal(error) ? new Error('El punto focal aún no está disponible: falta aplicar la migración fase_informe_26.') : error
+  if (!data?.length) throw new Error('No se guardó: la captura del informe está cerrada o la foto no es de tu área.')
 }
 
 // El celular entrega fotos de 4 a 8 MB; el PDF no necesita más de 1800 px por
@@ -225,6 +240,8 @@ export async function descargarFotosAcciones(accionIds) {
         if (!resp.ok) continue
         const blob = await resp.blob()
         const bmp = await imagenDe(blob)
+        // El PDF ancla el recorte de la foto según su punto focal.
+        bmp.foco = f.punto_focal || null
         if (!porAccion.has(f.accion_id)) porAccion.set(f.accion_id, [])
         porAccion.get(f.accion_id).push({ orden: f.orden, zona: f.cabildo_zona || null, bmp, huella: await huellaDe(blob) })
       } catch (_) { /* foto omitida */ }
@@ -331,7 +348,7 @@ export async function getFichasCabildo(informeId) {
 // Guarda la página de un integrante (solo admin/planeación; lo exige la RLS):
 //   ficha:    fila completa de informe_cabildo_fichas (con id si ya existe) o null
 //   acciones: [{ id, cabildo_columna, cabildo_orden, cabildo_titulo, cabildo_destacado, monto_no_capturado }]
-//   fotos:    [{ id, cabildo_zona }]
+//   fotos:    [{ id, cabildo_zona?, punto_focal? }]
 // Solo se envía lo que cambió.
 export async function guardarCabildo({ ficha = null, acciones = [], fotos = [] }) {
   if (ficha) {
@@ -344,8 +361,8 @@ export async function guardarCabildo({ ficha = null, acciones = [], fotos = [] }
     if (!data?.length) throw new Error('No se guardó la ficha: tu usuario no tiene permiso para editarla.')
   }
   // Primero se quitan las zonas que se liberan, para no repetir una por error.
-  for (const f of [...fotos].sort((x, y) => (x.cabildo_zona ? 1 : 0) - (y.cabildo_zona ? 1 : 0))) {
-    const { error } = await supabase.from('informe_acciones_fotos').update({ cabildo_zona: f.cabildo_zona }).eq('id', f.id)
+  for (const { id, ...cambios } of [...fotos].sort((x, y) => (x.cabildo_zona ? 1 : 0) - (y.cabildo_zona ? 1 : 0))) {
+    const { error } = await supabase.from('informe_acciones_fotos').update(cambios).eq('id', id)
     if (error) throw error
   }
   for (const { id, ...cambios } of acciones) {
