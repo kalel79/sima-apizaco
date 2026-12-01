@@ -44,10 +44,16 @@ export function integrantesCabildo(acciones = []) {
 export const MAX_LISTA = 5          // con más acciones la columna va en lista compacta
 export const MAX_COMPACTA = 8       // renglones que caben en la lista compacta
 export const ZONAS_FOTO = ['Logro destacado', 'Columna 1', 'Columna 2', 'Columna 3']
+// Las regidurías no ejercen recursos públicos: los gestionan y los ejerce la
+// administración municipal (art. 45, fr. XII, Ley Municipal del Estado de
+// Tlaxcala). Sus páginas hablan de gestión, nunca de inversión ni de costo.
+export const esRegiduria = p => p?.area === 'Regidurías'
+const sinGasto = reg => reg ? 'sin erogación' : 'sin costo'
+const conMonto = (a, reg) => reg ? `gestión por ${pesos(a.monto)}` : pesos(a.monto)
 // Lo que se imprime en lugar del monto cuando la acción no lo lleva.
-export const notaMonto = a => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : 'sin costo'
+export const notaMonto = (a, reg = false) => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : sinGasto(reg)
 // En la página, el monto sin capturar no se imprime: el renglón va sin monto.
-const notaPagina = a => Number(a.monto) > 0 || a.monto_no_capturado ? '' : 'sin costo'
+const notaPagina = (a, reg) => Number(a.monto) > 0 || a.monto_no_capturado ? '' : sinGasto(reg)
 const sinPunto = t => String(t || '').replace(/\.\s*$/, '')
 const enOrden = (x, y) => (x.cabildo_orden ?? 999) - (y.cabildo_orden ?? 999) || String(x.fecha || '').localeCompare(String(y.fecha || '')) || x.id - y.id
 // Acciones de una columna (1–3), en su orden editorial.
@@ -137,6 +143,7 @@ export function integracionCabildo(integrantes = []) {
 export function fichaCabildo(p, fotosPorAccion = new Map()) {
   const f = p.ficha
   if (!f) return fichaBasica(p, fotosPorAccion)
+  const reg = esRegiduria(p)
   const zonas = {}
   ;[p.resumen, ...p.acciones].filter(Boolean).forEach(a => (fotosPorAccion.get(a.id) || []).forEach(x => { if (x.zona && !zonas[x.zona]) zonas[x.zona] = x.bmp }))
   const par = c => [String(c.valor ?? ''), String(c.etiqueta ?? '')]
@@ -147,19 +154,19 @@ export function fichaCabildo(p, fotosPorAccion = new Map()) {
       titulo: c.titulo, resumen: c.resumen || '', compacta: accs.length > MAX_LISTA, foto: zonas[i + 2] || null,
       etiquetaFoto: `Fotografía ${i + 2} · ${String(c.titulo || '').toLowerCase()}`,
       acciones: accs.map(a => ({
-        titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaPagina(a), sinMonto: !(Number(a.monto) > 0) && !!a.monto_no_capturado,
-        detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? pesos(a.monto) : notaPagina(a)].filter(Boolean).join(' · '),
+        titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaPagina(a, reg), sinMonto: !(Number(a.monto) > 0) && !!a.monto_no_capturado,
+        detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? conMonto(a, reg) : notaPagina(a, reg)].filter(Boolean).join(' · '),
       })),
     }
   })
   return {
-    rotulo: f.rotulo, nombre: f.nombre, adscripcion: f.adscripcion || '',
+    rotulo: f.rotulo, nombre: f.nombre, adscripcion: f.adscripcion || '', regiduria: reg,
     cifras: (f.cifras || []).filter(c => c.valor).map(par),
     destacado: f.destacado_titulo ? {
       antetitulo: f.destacado_antetitulo || '', titulo: f.destacado_titulo, texto: f.destacado_texto || '',
       cifras: (f.destacado_cifras || []).filter(c => c.valor).map(par), foto: zonas[1] || null, pie: f.destacado_pie || '',
     } : null,
-    inversion: rubros.length ? { total: rubros.reduce((t, r) => t + r.monto, 0), rubros } : null,
+    montos: rubros.length ? { total: rubros.reduce((t, r) => t + r.monto, 0), rubros } : null,
     columnas,
   }
 }
@@ -170,17 +177,17 @@ export function fichaCabildo(p, fotosPorAccion = new Map()) {
 const fechaCorta = f => f ? new Date(`${f}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') : ''
 const pesos = v => `$${Number(v || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 })}`
 export function fichaBasica(p, fotosPorAccion = new Map()) {
-  const fotos = []
+  const fotos = [], reg = esRegiduria(p)
   ;[p.resumen, ...p.acciones].filter(Boolean).forEach(a => (fotosPorAccion.get(a.id) || []).forEach(f => fotos.push(f.bmp)))
-  const accion = a => ({ titulo: a.accion, monto: Number(a.monto) || 0, detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? pesos(a.monto) : ''].filter(Boolean).join(' · ') })
+  const accion = a => ({ titulo: a.accion, monto: Number(a.monto) || 0, detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? conMonto(a, reg) : ''].filter(Boolean).join(' · ') })
   const n = Math.min(3, Math.ceil(p.acciones.length / 5)) || 0
   const columnas = Array.from({ length: n }, (_, i) => ({
     titulo: 'Acciones', foto: fotos[i + 1] || null, acciones: p.acciones.slice(i * 5, i * 5 + 5).map(accion),
   }))
   return {
-    rotulo: p.cargo, nombre: p.nombre || p.cargo, adscripcion: '',
-    cifras: [p.acciones.length ? [String(p.acciones.length), 'Acciones'] : null, p.monto > 0 ? [pesos(p.monto), 'Inversión'] : null].filter(Boolean),
+    rotulo: p.cargo, nombre: p.nombre || p.cargo, adscripcion: '', regiduria: reg,
+    cifras: [p.acciones.length ? [String(p.acciones.length), 'Acciones'] : null, p.monto > 0 ? [pesos(p.monto), reg ? 'Recurso gestionado' : 'Inversión'] : null].filter(Boolean),
     destacado: p.resumen ? { titulo: String(p.resumen.accion || '').replace(/\.$/, ''), texto: p.resumen.descripcion, cifras: [], foto: fotos[0] || null, pie: '' } : null,
-    inversion: null, columnas,
+    montos: null, columnas,
   }
 }

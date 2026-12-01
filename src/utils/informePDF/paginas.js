@@ -408,11 +408,13 @@ export function gabinete(doc, ctx) {
 // ── Acciones del H. Cabildo ──────────────────────────────────────────────────
 // Página ejecutiva de un integrante (informeCabildo.js arma la ficha). Cinco
 // zonas bajo el encabezado corrido: banda guinda con rótulo, nombre y cifras;
-// logro destacado con su fotografía; en qué se invirtió (barra proporcional o
-// recuadros); y las acciones en columnas temáticas, cada una con su foto.
-//   ficha = { rotulo, nombre, adscripcion, cifras: [[valor, rótulo]],
+// logro destacado con su fotografía; los montos por rubro (barra proporcional
+// o recuadros); y las acciones en columnas temáticas, cada una con su foto.
+// En las regidurías (`regiduria`) los montos son recursos gestionados, no
+// inversión: cambian los rótulos y el bloque lleva una nota al pie.
+//   ficha = { rotulo, nombre, adscripcion, regiduria, cifras: [[valor, rótulo]],
 //     destacado: { antetitulo, titulo, texto, cifras, foto, pie },
-//     inversion: { total, rubros: [{ monto, nombre }] } | null,
+//     montos: { total, rubros: [{ monto, nombre }] } | null,
 //     columnas: [{ titulo, foto, etiquetaFoto, resumen, compacta, acciones: [{ titulo, detalle, monto }] }] }
 // `foto` es la imagen ya cargada (o null). Medidas del diseño en puntos.
 const CB = {
@@ -420,6 +422,7 @@ const CB = {
   FONDO: [247, 242, 234], LINEA: [236, 230, 226], Y_BANDA: 20.5, H_BANDA: 135 * (25.4 / 72),
 }
 const SEC_CABILDO = 'Honorable Cabildo de Apizaco'
+const NOTA_REGIDURIA = 'Los montos corresponden a recursos del Ayuntamiento gestionados por la regiduría y ejercidos por la administración municipal conforme al Presupuesto de Egresos autorizado. Las regidurías no ejercen recursos públicos (art. 45, fr. XII, Ley Municipal del Estado de Tlaxcala).'
 
 // Fotografía recortada para llenar su caja. Sin foto: en el borrador, un
 // recuadro punteado con su rótulo (y la anotación en pendientes); en la
@@ -483,10 +486,14 @@ function paginaCabildo(doc, ctx, f) {
     }
     const x = hay ? MX + FW + 6.5 : MX, w = W - MX - x
     versalitas(doc, d.antetitulo || 'Acción principal', x, y + 2.6, { tam: 6.8, color: GUINDA, cs: 0.6 })
-    const lt = lineas(doc, d.titulo, w, F.SERIF, 'normal', 20).slice(0, 2)
-    fuente(doc, F.SERIF, 'normal', 20, TINTA); nuevoCampo()
-    lt.forEach((l, i) => texto(doc, l, x, y + 11 + i * 7.4)); pend('Título del destacado', d.titulo)
-    let yt = y + 11 + (lt.length - 1) * 7.4 + 6.2
+    // El título va en dos renglones: si no cabe, reduce su cuerpo antes de cortarse.
+    let tTit = 20, lt = []
+    do { lt = lineas(doc, d.titulo, w, F.SERIF, 'normal', tTit); if (lt.length <= 2 || tTit <= 13) break; tTit -= 0.5 } while (true)
+    lt = lt.slice(0, 2)
+    const pasoTit = 7.4 * tTit / 20
+    fuente(doc, F.SERIF, 'normal', tTit, TINTA); nuevoCampo()
+    lt.forEach((l, i) => texto(doc, l, x, y + 11 + i * pasoTit)); pend('Título del destacado', d.titulo)
+    let yt = y + 11 + (lt.length - 1) * pasoTit + 6.2
     // El párrafo reduce su cuerpo hasta caber sobre las cifras del logro.
     const yCif = y + FH - 7.4
     let tam = 9.6, lp = []
@@ -501,12 +508,12 @@ function paginaCabildo(doc, ctx, f) {
     y += H_C + 4.5
   }
 
-  // ── Zona D · En qué se invirtió ──
-  const inv = f.inversion
+  // ── Zona D · Montos por rubro ──
+  const inv = f.montos
   if (inv?.rubros?.length) {
     trazo(doc, CB.LINEA); doc.setLineWidth(0.25); doc.line(MX, y - 2, W - MX, y - 2)
-    versalitas(doc, 'En qué se invirtió', MX, y + 3, { tam: 6.8, color: GUINDA, cs: 0.6 })
-    const tt = `Inversión total: ${pesos(inv.total)}`
+    versalitas(doc, f.regiduria ? 'Recursos gestionados' : 'En qué se invirtió', MX, y + 3, { tam: 6.8, color: GUINDA, cs: 0.6 })
+    const tt = `${f.regiduria ? 'Recurso municipal gestionado' : 'Inversión total'}: ${pesos(inv.total)}`
     fuente(doc, F.SANS, 'bold', 8.5, TINTA); doc.text(tt, W - MX, y + 3, { align: 'right' })
     const colores = [GUINDA, CB.ROSA, CB.DORADO]
     const comparables = inv.rubros.every(r => r.monto >= inv.total * 0.1)
@@ -533,6 +540,13 @@ function paginaCabildo(doc, ctx, f) {
       })
     }
     y += 75 * PT - 1.5
+    // Regidurías: nota al pie del bloque, en cuerpo pequeño.
+    if (f.regiduria) {
+      const ln = lineas(doc, NOTA_REGIDURIA, AW, F.SANS, 'normal', 5.6)
+      fuente(doc, F.SANS, 'normal', 5.6, SUB)
+      ln.forEach((l, k) => doc.text(l, MX, y - 1.3 + k * 2.3))
+      y += ln.length * 2.3 + 0.9
+    }
   }
 
   // ── Zona E · Acciones en columnas temáticas ──
@@ -565,7 +579,7 @@ function paginaCabildo(doc, ctx, f) {
         }
         c.acciones.slice(0, 8).forEach(a => {
           trazo(doc, CB.LINEA); doc.setLineWidth(0.2); doc.line(x, yy, x + cw, yy)
-          // Sin monto: «sin costo», en gris y más chico; sin capturar, nada.
+          // Sin monto: «sin costo» («sin erogación» en regidurías), en gris y más chico; sin capturar, nada.
           const conMonto = a.monto > 0, m = conMonto ? pesos(a.monto) : (a.nota || '')
           fuente(doc, F.SANS, conMonto ? 'bold' : 'normal', conMonto ? 8 : 6.8, conMonto ? TINTA : SUB); const wm = m ? doc.getTextWidth(m) + 2 : 0
           if (m) doc.text(m, x + cw, yy + 3.9, { align: 'right' })

@@ -3,10 +3,10 @@ import { ArrowLeft, ArrowUp, ArrowDown, Save, RotateCcw } from 'lucide-react'
 import { C, FS } from '../../theme.js'
 import { Spinner, ErrMsg, Button, Input } from '../ui.jsx'
 import { getFichasCabildo, getFotosAcciones, urlsFotos, guardarCabildo, mensajeErrorCabildo } from '../../lib/informe.js'
-import { integrantesConFicha, ordenProtocolo, accionesDeColumna, notaMonto, MAX_LISTA, MAX_COMPACTA, ZONAS_FOTO } from '../../utils/informeCabildo.js'
+import { integrantesConFicha, ordenProtocolo, accionesDeColumna, notaMonto, esRegiduria, MAX_LISTA, MAX_COMPACTA, ZONAS_FOTO } from '../../utils/informeCabildo.js'
 
 // Editor de «Acciones del H. Cabildo» (admin/planeación). Por integrante: la
-// banda, el logro destacado, los rubros de «En qué se invirtió», las columnas
+// banda, el logro destacado, los rubros de «En qué se invirtió» («Recursos gestionados» en las regidurías), las columnas
 // temáticas con sus acciones en orden y la zona de cada fotografía. Aquí no se
 // cambian la acción, la fecha ni el monto capturados. Nada se guarda hasta
 // «Guardar».
@@ -228,7 +228,7 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
           <span style={{ fontSize: FS.xxs, color: C.txtMuted, minWidth: 30 }}>#{x.a.id}</span>
           <span style={{ flex: 1, minWidth: 180, fontSize: FS.sm, color: C.txt }}>{x.a.accion}</span>
           <span style={{ fontSize: FS.xs, color: sinMonto ? C.riesgoB : C.txtSub, whiteSpace: 'nowrap' }}>
-            {fecha(x.a.fecha)} · {sinMonto ? notaMonto({ monto: 0, monto_no_capturado: x.nocap }) : pesos(x.a.monto)}
+            {fecha(x.a.fecha)} · {sinMonto ? notaMonto({ monto: 0, monto_no_capturado: x.nocap }, esRegiduria(p)) : pesos(x.a.monto)}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 4, marginLeft: x.col > 0 ? 56 : 0 }}>
@@ -240,7 +240,7 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
             {m.columnas.map((c, i) => <option key={i} value={i + 1}>{i + 1}. {c.titulo || '(sin título)'}</option>)}
           </select>
           <label style={marca}><input type="checkbox" checked={x.dest} onChange={e => enAccion(x.a.id, { dest: e.target.checked })} /> Sustenta el destacado</label>
-          <label style={{ ...marca, opacity: sinMonto ? 1 : 0.4 }} title={sinMonto ? 'El integrante entregó el monto vacío' : 'Solo aplica a acciones con monto 0'}>
+          <label style={{ ...marca, opacity: sinMonto ? 1 : 0.4 }} title={sinMonto ? 'El integrante dejó el monto vacío' : 'Solo aplica a acciones con monto 0'}>
             <input type="checkbox" checked={x.nocap && sinMonto} disabled={!sinMonto} onChange={e => enAccion(x.a.id, { nocap: e.target.checked })} /> Monto no capturado
           </label>
         </div>
@@ -260,7 +260,7 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
         </div>
       </div>
       <div style={{ fontSize: FS.sm, color: C.txtSub, marginBottom: '0.8rem' }}>
-        Una página por integrante. Aquí se decide cómo se cuenta lo que entregó: no se cambian sus acciones, fechas ni montos.
+        Una página por integrante. Aquí se decide cómo se cuenta lo que informó: no se cambian sus acciones, fechas ni montos.
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: '0.8rem' }}>
@@ -328,7 +328,7 @@ export default function EditorCabildo({ informe, acciones, onCerrar, onCambio })
       </div>
 
       <div style={caja}>
-        <div style={titulo}>En qué se invirtió</div>
+        <div style={titulo}>{esRegiduria(p) ? 'Recursos gestionados' : 'En qué se invirtió'}</div>
         <div style={rejilla(300)}>
           {m.rubros.map((r, i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 130px', gap: 6 }}>
