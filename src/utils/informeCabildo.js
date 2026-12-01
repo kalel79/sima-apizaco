@@ -6,7 +6,7 @@
 // Las de Sindicatura que no lo traen son de la Síndica del directorio. La
 // página se arma con la ficha editorial del integrante (fase_informe_08).
 // Funciones puras.
-import { CABILDO } from './informeGobiernoContenido.js'
+import { CABILDO, COMISIONES_CABILDO } from './informeGobiernoContenido.js'
 
 export const AREAS_CABILDO = ['Sindicatura', 'Regidurías', 'Presidencias de Comunidad']
 const SINDICA = CABILDO.find(([cargo]) => /s[ií]ndic/i.test(cargo))
@@ -123,6 +123,14 @@ export function pendientesCabildo(integrantes = []) {
 // que lleva página, en orden protocolario, con [cargo, nombre, comisión o
 // comunidad, posición entre las páginas de integrante (−1 si no tiene)]. Un
 // dato que falta o que sigue entre corchetes deja la celda vacía.
+// Comisiones que preside una regiduría según el acta de integración; es lo
+// que se imprime mientras su ficha no traiga adscripción.
+const COMISIONES = new Map(Object.entries(COMISIONES_CABILDO).map(([n, c]) => [llano(n), c]))
+export function comisionesDe(nombre) {
+  const c = COMISIONES.get(llano(nombre)) || []
+  return c.length ? `${c.length > 1 ? 'Comisiones' : 'Comisión'} de ${c.join(' · ')}` : ''
+}
+
 export function integracionCabildo(integrantes = []) {
   const limpio = t => CORCHETE.test(t || '') ? '' : String(t || '').trim()
   const usados = new Set()
@@ -132,7 +140,7 @@ export function integracionCabildo(integrantes = []) {
     if (p) usados.add(i)
     const comunidad = comunidadDe(cargo)
     return [limpio(p?.ficha?.rotulo) || cargoPersona(cargo, nombre), p?.ficha?.nombre || nombre,
-      limpio(p?.ficha?.adscripcion) || (comunidad ? `Comunidad de ${comunidad}` : ''), i]
+      limpio(p?.ficha?.adscripcion) || comisionesDe(nombre) || (comunidad ? `Comunidad de ${comunidad}` : ''), i]
   })
   integrantes.forEach((p, i) => { if (!usados.has(i)) filas.push([limpio(p.ficha?.rotulo) || p.cargo, p.ficha?.nombre || p.nombre || p.cargo, limpio(p.ficha?.adscripcion), i]) })
   return filas

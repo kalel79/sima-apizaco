@@ -30,6 +30,18 @@ export const CABILDO = [
   ['Presidencia de Comunidad Santa María Texcalac', 'Abel Hernández Carrasco'],
 ]
 
+// Comisiones que preside cada regiduría, según el acuerdo 005.SOC/06/09/2024
+// de la Primera Sesión Ordinaria de Cabildo (6 de septiembre de 2024).
+export const COMISIONES_CABILDO = {
+  'David Morales Hernández': ['Hacienda', 'Desarrollo Agropecuario y Fomento Económico'],
+  'Leticia Atempa Díaz': ['Desarrollo Urbano, Obras Públicas y Medio Ambiente', 'Transparencia y Acceso a la Información'],
+  'José Arnulfo Alva Sánchez': ['Gobernación, Seguridad Pública, Vialidad y Transporte', 'Seguimiento y Evaluación de la Agenda 2030 para el Desarrollo Municipal'],
+  'Adriana Eugenia Ramírez Franco': ['Salud Pública y Desarrollo Social', 'Turismo'],
+  'Rocío Periañez Montiel': ['Educación Pública', 'Territorio Municipal'],
+  'Limitzen Rubí Martínez Serrano': ['Derechos Humanos e Igualdad de Género', 'Asuntos Migratorios'],
+  'Kevin Fernando Lozano Bocardo': ['Protección y Control del Patrimonio Municipal', 'Juventud y Deporte'],
+}
+
 export const GABINETE = [
   ['Presidente Municipal', 'Javier Rivera Bonilla'],
   ['Presidenta Honorífica DIF', 'Anabel Monter Ríos'],

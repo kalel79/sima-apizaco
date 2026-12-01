@@ -635,8 +635,8 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'Sin acciones capturadas: no lleva página propia' }))
   tabla(doc, ctx, SEC_CABILDO, GUINDA, {
     startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisión o comunidad', 'Página']], body: filas,
-    styles: { font: F.SANS, fontSize: 7.5, cellPadding: { top: 0.9, bottom: 0.9, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
-    columnStyles: { 0: { cellWidth: 50, textColor: SUB }, 1: { cellWidth: 52, fontStyle: 'bold' }, 3: { cellWidth: 15, halign: 'center' } },
+    styles: { font: F.SANS, fontSize: 7.5, cellPadding: { top: 0.6, bottom: 0.6, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
+    columnStyles: { 0: { cellWidth: 40, textColor: SUB }, 1: { cellWidth: 47, fontStyle: 'bold' }, 3: { cellWidth: 14, halign: 'center' } },
   })
   // Si la tabla no cupo en la página, los folios anunciados ya no valen.
   if (doc.getNumberOfPages() !== page) throw new Error('La página de presentación del Cabildo no cupo en una hoja.')
