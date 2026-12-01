@@ -2,18 +2,19 @@ import { jsPDF } from 'jspdf'
 import { PMD_EJE_MAP } from './informeGobiernoContenido.js'
 import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
-import { pesos, accionConFormato } from './informePDF/formato.js'
+import { pesos, accionConFormato, conPorcentajes } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
-  portadaPrincipal, indice, presentacion, mensajePresidente, cabildo, accionesCabildo, gabinete,
+  portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
   resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
   opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
 
 // Colores de eje propios del Informe: el azul del Eje 5 y el naranja de
 // Municipio Solidario se sustituyen solo en el PDF (en SIMA siguen los de `ejes`).
-const COLOR_INFORME = { E5: '#00695C', MS: '#6D4C41' }
+// El Eje transversal A deja el verde (casi igual al del Eje 2) por un oliva.
+const COLOR_INFORME = { E5: '#00695C', MS: '#6D4C41', TA: '#6F7D1C' }
 const conColor = filas => filas.map(e => COLOR_INFORME[e.codigo] ? { ...e, color_hex: COLOR_INFORME[e.codigo] } : e)
 
 // Texto del corte de los indicadores: último día del mes de corte.
@@ -29,7 +30,12 @@ function textoCorte(corte) {
 //                    (indicadoresAlCorte en informeIndicadores.js)
 // pmdProgramas:      filas de v_comparativo_pmd, al mismo corte (programasAlCorte)
 // corte:             { anio, mes } del acumulado de los indicadores
-// borrador:          marca de agua «Borrador» en cada página
+// versionFinal:      único parámetro de versión. Sin él (borrador), cada página
+//                    lleva la marca de agua «Borrador», los marcadores entre
+//                    corchetes van resaltados y el anexo incluye «Pendientes
+//                    de captura». Con él no sale nada de eso, y el Informe no
+//                    se genera mientras queden marcadores por capturar.
+// borrador:          forma anterior del mismo parámetro (= !versionFinal)
 // acciones:          filas de v_informe_acciones con incluir_en_informe
 // catalogo:          filas de `ejes` (descripción de cada eje para su portada)
 // fotosPorAccion:    Map accion_id → [{ orden, bmp }] (fase_informe_02)
@@ -38,9 +44,12 @@ function textoCorte(corte) {
 // progDe:            { indicador_id: programa_pmd_id }, para la portada del eje
 // fichasCabildo:     filas de informe_cabildo_fichas (fase_informe_08)
 export async function generarInformeGobierno({
-  ejes: ejesBase, indicadoresPorEje, pmdProgramas, acciones: accionesBase = [], catalogo: catalogoBase = [], fotosPorAccion = new Map(), corte, borrador = false, metasAgenda = {},
-  bloques = [], textosEje = {}, progDe = {}, fichasCabildo = [],
+  ejes: ejesBase, indicadoresPorEje, pmdProgramas, acciones: accionesBase = [], catalogo: catalogoBase = [], fotosPorAccion = new Map(), corte, versionFinal, borrador: borradorPedido = false, metasAgenda = {},
+  bloques: bloquesBase = [], textosEje: textosBase = {}, progDe = {}, fichasCabildo: fichasBase = [],
 }) {
+  const borrador = versionFinal == null ? borradorPedido : !versionFinal
+  // Mismo formato de porcentajes en todo lo capturado.
+  const bloques = conPorcentajes(bloquesBase), textosEje = conPorcentajes(textosBase), fichasCabildo = conPorcentajes(fichasBase)
   const ejes = conColor(ejesBase), catalogo = conColor(catalogoBase)
   // Montos con signo de peso y el mismo formato en todo el documento.
   // Las acciones de la Sindicatura, las regidurías y las presidencias de
@@ -76,11 +85,18 @@ export async function generarInformeGobierno({
   doc.setProperties({
     title: 'Segundo Informe de Gobierno · Apizaco', subject: `Logros del periodo e indicadores con corte al ${corteTexto.largo}`,
     author: 'H. Ayuntamiento de Apizaco, Tlaxcala', creator: 'SIMA · Sistema de Información Municipal de Avance',
+    keywords: 'Informe de Gobierno, Apizaco, Tlaxcala, Ayuntamiento 2024-2027, rendición de cuentas, Plan Municipal de Desarrollo, indicadores de desempeño, MIR',
   })
   doc.setLanguage('es-MX')
+  // El lector muestra el título del documento, no el nombre del archivo.
+  doc.viewerPreferences?.({ DisplayDocTitle: true })
 
   await portadaPrincipal(doc, ctx)
-  doc.addPage('letter', 'portrait') // página 2 — el índice se escribe al final
+  // Desde aquí ya se resaltan los marcadores del borrador.
+  opcionesInforme({ borrador, debug })
+  paginaLegal(doc, ctx, { corteLargo: corteTexto.largo, nLogros: accionesBase.filter(a => !esCabildo(a)).length })
+  doc.addPage('letter', 'portrait') // el índice se escribe al final
+  const pagIndice = doc.getNumberOfPages()
 
   // El Informe destaca logros: abre con los logros del año, cada eje cuenta
   // los suyos y el avance de los indicadores va completo al anexo estadístico.
@@ -116,11 +132,15 @@ export async function generarInformeGobierno({
   const accsDe = eje => acciones.filter(a => a.eje_codigo === eje.codigo)
 
   // Capítulos: portada del eje y sus logros. Un eje sin logros no lleva
-  // capítulo (sus indicadores siguen en el anexo estadístico). En la portada
+  // portada ni capítulo, sino una sección breve con sus indicadores. En la portada
   // solo aparecen los programas y las áreas que sí reportaron logros.
   for (const eje of ejes) {
     const d = datos[eje.codigo]
-    if (!accsDe(eje).length) continue
+    // Un eje sin logros capturados lleva una sección breve con sus indicadores.
+    if (!accsDe(eje).length) {
+      if (indsDe(eje).length) entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: ejeSinLogros(doc, ctx, d, indsDe(eje), metasAgenda) })
+      continue
+    }
     const areasLogro = new Set(accsDe(eje).map(a => a.area))
     const indsLogro = indsDe(eje).filter(i => areasLogro.has(i.area))
     const progsLogro = new Set(indsLogro.map(i => progDe[i.indicador_id]).filter(Boolean))
@@ -181,14 +201,40 @@ export async function generarInformeGobierno({
     const pPend = pendientesCaptura(doc, ctx, continuidad)
     if (pPend) entradas.push({ label: 'Pendientes de captura', anexo: true, page: pPend })
   }
-  colofon(doc, ctx, { corteLargo: corteTexto.largo, nLogros: acciones.length })
+  colofon(doc, ctx)
+  const pagColofon = doc.getNumberOfPages()
   await contraportada(doc, ctx)
 
   resolverReferencias(doc, ctx)
-  indice(doc, ctx, entradas)
+  indice(doc, ctx, entradas, pagIndice)
   pies(doc, ctx, `Indicadores con corte al ${corteTexto.largo}`, borrador)
-  // Marcadores del PDF: las mismas entradas del contenido.
-  entradas.forEach(e => doc.outline.add(null, e.cod ? `${datos[e.cod].kick} · ${e.label}` : e.label, { pageNumber: e.page }))
+  // Marcadores del PDF: portada, página legal y contenido; las secciones; los
+  // ejes agrupados; y el anexo con el detalle de cada eje.
+  const marca = (padre, titulo, pageNumber) => doc.outline.add(padre, titulo, { pageNumber })
+  marca(null, 'Portada', 1); marca(null, 'Página legal', 2); marca(null, 'Contenido', pagIndice)
+  const deEjes = entradas.filter(e => e.cod), sueltas = entradas.filter(e => !e.cod && !e.anexo)
+  const primerEje = deEjes[0]?.page ?? Infinity
+  sueltas.filter(e => e.page < primerEje).forEach(e => marca(null, e.label, e.page))
+  if (deEjes.length) {
+    const nodo = marca(null, 'Ejes de gobierno', deEjes[0].page)
+    deEjes.forEach(e => marca(nodo, `${datos[e.cod].kick} · ${e.label}`, e.page))
+  }
+  sueltas.filter(e => e.page >= primerEje).forEach(e => marca(null, e.label, e.page))
+  const deAnexo = entradas.filter(e => e.anexo)
+  if (deAnexo.length) {
+    const nodo = marca(null, 'Anexo estadístico', deAnexo[0].page)
+    deAnexo.forEach((e, i) => {
+      marca(nodo, e.label, e.page)
+      if (i === 0) ejes.forEach(x => { const p = ctx.pagAnexo?.[x.codigo]; if (p) marca(nodo, `Indicadores · ${datos[x.codigo].corto}`, p) })
+    })
+  }
+  marca(null, 'Colofón', pagColofon)
+
+  // La versión final no se publica con marcadores del contenido fijo sin capturar.
+  const fijos = ctx.pendientes.filter(p => p.fijo)
+  if (!borrador && fijos.length) {
+    throw new Error(`Quedan ${fijos.length} marcador(es) por capturar: ${[...new Set(fijos.map(p => `${p.marca} (${p.logro}, p. ${p.pag})`))].slice(0, 6).join('; ')}.`)
+  }
 
   const maquetacion = revisarMaquetacion(ctx)
   if (typeof window !== 'undefined') window.__informeLayout = { ...maquetacion, paginasTotal: doc.getNumberOfPages(), pendientes: ctx.pendientes, continuidad: ctx.continuidad || [] }

@@ -48,7 +48,8 @@ export const ZONAS_FOTO = ['Logro destacado', 'Columna 1', 'Columna 2', 'Columna
 // administración municipal (art. 45, fr. XII, Ley Municipal del Estado de
 // Tlaxcala). Sus páginas hablan de gestión, nunca de inversión ni de costo.
 export const esRegiduria = p => p?.area === 'Regidurías'
-const sinGasto = reg => reg ? 'sin erogación' : 'sin costo'
+// «Sin erogación» en toda la sección del Cabildo (no «sin costo»).
+const sinGasto = () => 'sin erogación'
 const conMonto = (a, reg) => reg ? `gestión por ${pesos(a.monto)}` : pesos(a.monto)
 // Lo que se imprime en lugar del monto cuando la acción no lo lleva.
 export const notaMonto = (a, reg = false) => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : sinGasto(reg)

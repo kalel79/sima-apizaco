@@ -176,15 +176,16 @@ export function recortarFoto(bmp, ratio, maxAncho = 1400, foco = { x: 0.5, y: 0.
 }
 
 // Foto de un logro lista para el PDF: recorte centrado con la proporción
-// pedida, al tamaño de colocación × 2 (144 ppp efectivos, máx. 1600 px) y
-// JPEG de calidad 0.78. La misma foto con el mismo recorte se procesa una vez.
+// pedida, a 150 ppp de su tamaño de colocación (máx. 1800 px) y JPEG de
+// calidad 0.74. La misma foto con el mismo recorte se procesa una vez.
+export const PPP_FOTO = 150, CALIDAD_FOTO = 0.74
 const cacheFotos = new WeakMap()
 export function fotoPDF(bmp, ratio, anchoMm) {
-  const px = Math.max(240, Math.min(1600, Math.round(anchoMm / 25.4 * 144)))
+  const px = Math.max(240, Math.min(1800, Math.round(anchoMm / 25.4 * PPP_FOTO)))
   const clave = `${ratio.toFixed(3)}|${px}`
   let m = cacheFotos.get(bmp)
   if (!m) cacheFotos.set(bmp, m = new Map())
-  if (!m.has(clave)) m.set(clave, recortarFoto(bmp, ratio, px, undefined, 0.78))
+  if (!m.has(clave)) m.set(clave, recortarFoto(bmp, ratio, px, undefined, CALIDAD_FOTO))
   return m.get(clave)
 }
 

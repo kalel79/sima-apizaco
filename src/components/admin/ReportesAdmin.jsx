@@ -187,7 +187,7 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
       const mod = await import('../../utils/informeGobierno')
       // Sin módulo = chunk de un deploy anterior; recargaVersion ya está recargando.
       if (!mod) { setGenStatus('error:SIMA se actualizó. Recargando… vuelve a tocar el botón.'); return }
-      await mod.generarInformeGobierno({ ...revInforme.datos, borrador })
+      await mod.generarInformeGobierno({ ...revInforme.datos, versionFinal: !borrador })
       setGenStatus('ok')
     } catch (e) {
       setGenStatus(errorInforme(e))

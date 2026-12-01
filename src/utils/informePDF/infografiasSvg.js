@@ -10,8 +10,10 @@
 //   ficha          una cifra y sus datos de apoyo, solo tipografía
 // El color principal es el del eje; el guinda y el dorado institucionales son
 // constantes de marca. El lienzo mide 295 × 213.6 unidades = puntos tipográficos
-// en la celda de 104 mm del bloque destacado: ningún texto baja de 7 pt.
+// (se dibuja a 295 pt de ancho): los textos usan los tamaños de la escala del
+// Informe (tipografia.js) y ninguno baja de 7 pt.
 import { F_SVG_SERIF } from './recursos.js'
+import { T as TIPO, D as EXH, ESCALA } from './tipografia.js'
 
 const crudos = import.meta.glob([
   '/node_modules/@material-symbols/svg-400/rounded/{text_fields,wc,stadium,map,celebration,flag,skull,forest,festival,school,account_balance,local_shipping,airport_shuttle,medication,vaccines,dentistry,psychology,nutrition,favorite,monitor_heart,stethoscope,sentiment_satisfied,receipt_long,pets,coronavirus,agriculture,grass,science,inventory_2,campaign,payments,health_and_safety,military_tech,sell,water_drop,view_in_ar,videocam,smart_display,touch_app,apartment,router,shield,key,search,sports_volleyball,sports_martial_arts,sports_score,directions_run,accessible_forward,emoji_events,target,swap_horiz,local_police,lightbulb,signpost,delete,trophy,add_road,volunteer_activism,gavel,storefront}.svg',
@@ -25,7 +27,8 @@ const SEM = { optimo: '#046205', adecuado: '#00A04A', riesgo: '#E8A800', critico
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const n2 = v => Number(v).toFixed(2)
 const miles = n => Number(n).toLocaleString('es-MX')
-const pesos2 = n => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Pesos cerrados, como en todo el Informe.
+const pesos2 = n => '$' + Number(n).toLocaleString('es-MX', { maximumFractionDigits: 0 })
 
 // Mezcla el color con blanco (f de 0 a 1): tintes del color del eje.
 function tinte(hex, f) {
@@ -42,8 +45,8 @@ function ancho(txt, s, { w = 'normal', f = 'Sans', ls = 0 } = {}) {
   const em = medidor ? medidor(t, f, w === 'bold') : t.length * (f === F_SVG_SERIF ? 0.43 : w === 'bold' ? 0.52 : 0.49)
   return em * s + ls * Math.max(0, t.length - 1)
 }
-// Mayor cuerpo (entre min y max) con el que `txt` cabe en `an`.
-const cabe = (txt, an, max, min = 7, o = {}) => Math.max(min, Math.min(max, max * an / (ancho(txt, max, o) || 1)))
+// Mayor tamaño de la escala (entre min y max) con el que `txt` cabe en `an`.
+const cabe = (txt, an, max, min = TIPO.ROTULO, o = {}) => ESCALA.find(s => s <= max && (s <= min || ancho(txt, s, o) <= an)) ?? min
 // Parte un texto en renglones que quepan en `an`.
 function partir(txt, an, s, o = {}) {
   const out = []
@@ -56,19 +59,19 @@ function partir(txt, an, s, o = {}) {
   return out
 }
 
-function tx(x, y, txt, { s = 7.5, w = 'normal', f = 'Sans', c = T, a = 'start', lh = 1.25, ls = 0 } = {}) {
+function tx(x, y, txt, { s = TIPO.PIE, w = 'normal', f = 'Sans', c = T, a = 'start', lh = 1.25, ls = 0 } = {}) {
   return String(txt ?? '').split('\n').map((l, i) =>
     `<text x="${n2(x)}" y="${n2(y + i * s * lh)}" font-family="${f}" font-weight="${w}" font-size="${n2(s)}" fill="${c}" text-anchor="${a}"${ls ? ` letter-spacing="${ls}"` : ''}>${esc(l)}</text>`).join('')
 }
 // Etiqueta en mayúsculas espaciadas (7 pt).
-const ROT = { s: 7, w: 'bold', ls: 0.5 }
+const ROT = { s: TIPO.ROTULO, w: 'bold', ls: 0.5 }
 function rot(x, y, txt, o = {}) {
   const t = String(txt ?? '').toUpperCase(), op = { ...ROT, c: S, ...o }
   // svg2pdf no descuenta el espaciado al alinear: se alinea a mano.
   if (op.a === 'end' || op.a === 'middle') { x -= ancho(t, op.s, op) * (op.a === 'end' ? 1 : 0.5); op.a = 'start' }
   return tx(x, y, t, op)
 }
-const partirRot = (txt, an) => partir(String(txt ?? '').toUpperCase(), an, 7, ROT)
+const partirRot = (txt, an) => partir(String(txt ?? '').toUpperCase(), an, ROT.s, ROT)
 
 // Trazo de un ícono del catálogo, para dibujarlo fuera de las infografías.
 export const trazoIcono = clave => (ICONOS[clave] || '').match(/ d="([^"]+)"/)?.[1] || ''
@@ -82,7 +85,7 @@ function icono(clave, x, y, t, color) {
 // Marco común: filete superior en el color del eje con arranque dorado,
 // antetítulo, título en serif y pie con filete fino.
 function marco(d, col, cuerpo) {
-  const st = cabe(d.titulo, AN, 14, 10, { f: F_SVG_SERIF })
+  const st = cabe(d.titulo, AN, TIPO.SECCION, TIPO.LOGRO, { f: F_SVG_SERIF })
   return `<svg xmlns="http://www.w3.org/2000/svg" width="870" height="630" viewBox="0 0 ${W} ${H}">
   <rect x="0" y="0" width="${W}" height="${H}" fill="${B}"/>
   <rect x="0.2" y="0.2" width="${W - 0.4}" height="${n2(H - 0.4)}" fill="none" stroke="${L}" stroke-width="0.4"/>
@@ -97,10 +100,12 @@ function marco(d, col, cuerpo) {
 </svg>`
 }
 
+// La cifra protagonista de toda infografía va igual: Sans Light en el color
+// del eje, al tamaño de cifra de la escala (baja un escalón si no cabe).
 // Cabecera del cuerpo: rótulo a la izquierda y la cifra protagonista a la
 // derecha. Devuelve el SVG y la Y donde empieza el contenido.
 function cabecera(d, col) {
-  const sc = d.cifra ? cabe(d.cifra, 112, 21, 12, { f: 'SansLight' }) : 0
+  const sc = d.cifra ? cabe(d.cifra, 112, EXH.CIFRA, TIPO.LOGRO, { f: 'SansLight' }) : 0
   const libre = d.cifra ? AN - Math.max(ancho(d.cifra, sc, { f: 'SansLight' }), 60) - 10 : AN
   const sub = d.sub ? partirRot(d.sub, libre).slice(0, 2) : []
   let o = sub.map((l, i) => rot(MX, 58 + i * 9, l)).join('')
@@ -113,7 +118,7 @@ function cabecera(d, col) {
 }
 
 // Lista de conceptos con guion dorado, en `cols` columnas. Devuelve [svg, alto].
-function lista(items, x, y, an, cols = 1, s = 7.5) {
+function lista(items, x, y, an, cols = 1, s = TIPO.PIE) {
   const cw = (an - (cols - 1) * 10) / cols, filas = Math.ceil(items.length / cols)
   const altos = Array(filas).fill(0), celdas = items.map(t => partir(t, cw - 9, s).slice(0, 3))
   celdas.forEach((ls, i) => { const f = Math.floor(i / cols); altos[f] = Math.max(altos[f], ls.length * s * 1.25 + 2.6) })
@@ -136,11 +141,11 @@ function proporcion(d, col) {
   if (anillo) {
     const cx = 62, cy = 120, r = 37, p = Math.max(0, Math.min(100, Number(d.valor)))
     const a = (-90 + 360 * p / 100) * Math.PI / 180
-    const v = `${Number(d.valor).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%`
+    const v = `${Number(d.valor).toLocaleString('es-MX', { maximumFractionDigits: 2 })}\u00A0%`
     izq = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${tinte(col, 0.82)}" stroke-width="9"/>` +
       (p >= 100 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-width="9"/>`
         : `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 ${p > 50 ? 1 : 0} 1 ${n2(cx + r * Math.cos(a))} ${n2(cy + r * Math.sin(a))}" fill="none" stroke="${col}" stroke-width="9"/>`) +
-      tx(cx, cy + 3, v, { s: cabe(v, 54, 15, 9, { w: 'bold' }), w: 'bold', c: col, a: 'middle' }) +
+      tx(cx, cy + 3, v, { s: cabe(v, 54, TIPO.SECCION, TIPO.CUERPO, { w: 'bold' }), w: 'bold', c: col, a: 'middle' }) +
       partirRot(d.valor_etiqueta, 58).slice(0, 2).map((l, i) => rot(cx, cy + 12.5 + i * 8.4, l, { a: 'middle' })).join('')
   } else {
     const denso = d.total > 60
@@ -154,24 +159,24 @@ function proporcion(d, col) {
       izq += `<rect x="${n2(x + 0.3)}" y="${n2(y + 0.3)}" width="${n2(lado - 0.6)}" height="${n2(lado - 0.6)}" rx="${rr}" ry="${rr}" fill="${lleno ? col : B}" stroke="${lleno ? col : S}" stroke-width="${denso ? 0.45 : 0.6}"/>`
     }
     const yl = y0 + filas * paso + 9
-    izq += `<rect x="${MX}" y="${n2(yl - 6)}" width="7" height="7" rx="1" ry="1" fill="${col}"/>` + tx(MX + 11, yl, d.parte_etiqueta, { s: 7.5 })
+    izq += `<rect x="${MX}" y="${n2(yl - 6)}" width="7" height="7" rx="1" ry="1" fill="${col}"/>` + tx(MX + 11, yl, d.parte_etiqueta, { s: TIPO.PIE })
     if (d.resto_etiqueta && d.parte < d.total) {
-      izq += `<rect x="${MX + 0.3}" y="${n2(yl + 5.3)}" width="6.4" height="6.4" rx="1" ry="1" fill="${B}" stroke="${S}" stroke-width="0.6"/>` + tx(MX + 11, yl + 11, d.resto_etiqueta, { s: 7.5, c: S })
+      izq += `<rect x="${MX + 0.3}" y="${n2(yl + 5.3)}" width="6.4" height="6.4" rx="1" ry="1" fill="${B}" stroke="${S}" stroke-width="0.6"/>` + tx(MX + 11, yl + 11, d.resto_etiqueta, { s: TIPO.PIE, c: S })
     }
   }
 
   // Bloque derecho: cifra, su leyenda y la lista, centrado en la altura.
-  const sp = cabe(d.pct, wr, 38, 16, { f: 'SansLight' })
-  const et = partir(d.pct_etiqueta, wr, 8).slice(0, 3)
+  const sp = cabe(d.pct, wr, EXH.CIFRA, TIPO.SECCION, { f: 'SansLight' })
+  const et = partir(d.pct_etiqueta, wr, TIPO.TABLA).slice(0, 3)
   const li = d.lista?.items?.length ? d.lista : null
   const cols = li?.columnas || 1
-  const [svgL, altoL] = li ? lista(li.items.slice(0, 8), xr, 0, wr, cols, cols > 1 ? 7 : 7.5) : ['', 0]
+  const [svgL, altoL] = li ? lista(li.items.slice(0, 8), xr, 0, wr, cols, cols > 1 ? TIPO.ROTULO : TIPO.PIE) : ['', 0]
   const bajo = Math.max(12, sp * 0.24 + 9)
   const altoDer = sp * 0.78 + bajo - 8 + et.length * 10 + (li ? 18 + altoL : 0)
   let y = 50 + Math.max(0, (140 - altoDer) / 2) + sp * 0.78
   let der = tx(xr, y, d.pct, { s: sp, f: 'SansLight', c: col })
   y += bajo
-  der += tx(xr, y, et.join('\n'), { s: 8, c: T })
+  der += tx(xr, y, et.join('\n'), { s: TIPO.TABLA, c: T })
   y += (et.length - 1) * 10 + 8
   if (li) {
     der += `<line x1="${xr}" y1="${n2(y)}" x2="${W - MX}" y2="${n2(y)}" stroke="${L}" stroke-width="0.4"/>` + rot(xr, y + 10, li.titulo)
@@ -189,15 +194,15 @@ function barras(d, col) {
   const c = cabecera(d, col)
   const it = [...d.desglose].sort((a, b) => b[1] - a[1]).slice(0, 7)
   const max = it[0][1] || 1
-  const wl = Math.min(118, Math.max(...it.map(([l]) => ancho(l, 7.5)))) + 1, xb = MX + wl + 6
-  const wv = Math.max(...it.map(([, n]) => ancho(miles(n), 8, { w: 'bold' }))) + 5, wb = W - MX - xb - wv
+  const wl = Math.min(118, Math.max(...it.map(([l]) => ancho(l, TIPO.PIE)))) + 1, xb = MX + wl + 6
+  const wv = Math.max(...it.map(([, n]) => ancho(miles(n), TIPO.TABLA, { w: 'bold' }))) + 5, wb = W - MX - xb - wv
   const paso = Math.min(24, (190 - c.y - 6) / it.length), hb = Math.min(11, paso * 0.5)
   const y0 = c.y + 6 + (190 - c.y - 6 - paso * it.length) / 2
   const filas = it.map(([l, n], i) => {
     const y = y0 + i * paso + (paso - hb) / 2, w = Math.max(1.2, wb * n / max)
-    return tx(MX + wl, y + hb / 2 + 2.6, partir(l, wl, 7.5)[0], { s: 7.5, a: 'end' }) +
+    return tx(MX + wl, y + hb / 2 + 2.6, partir(l, wl, TIPO.PIE)[0], { s: TIPO.PIE, a: 'end' }) +
       `<rect x="${n2(xb)}" y="${n2(y)}" width="${n2(w)}" height="${n2(hb)}" fill="${i === 0 ? col : tinte(col, 0.42)}"/>` +
-      tx(xb + w + 4, y + hb / 2 + 2.8, miles(n), { s: 8, w: 'bold', c: i === 0 ? col : T })
+      tx(xb + w + 4, y + hb / 2 + 2.8, miles(n), { s: TIPO.TABLA, w: 'bold', c: i === 0 ? col : T })
   }).join('')
   return marco(d, col, `${c.svg}
     <line x1="${n2(xb)}" y1="${n2(y0)}" x2="${n2(xb)}" y2="${n2(y0 + it.length * paso)}" stroke="${S}" stroke-width="0.5"/>
@@ -214,36 +219,36 @@ function serieMensual(d, col) {
   for (let t = 0; t <= tope; t += 5) {
     const y = y1 - (y1 - y0) * t / tope
     g += `<line x1="${x0}" y1="${n2(y)}" x2="${x1}" y2="${n2(y)}" stroke="${t ? L : S}" stroke-width="${t ? 0.35 : 0.5}"/>` +
-      tx(x0 - 3, y + 2.4, `${t} M`, { s: 7, c: S, a: 'end' })
+      tx(x0 - 3, y + 2.4, `${t} M`, { s: TIPO.ROTULO, c: S, a: 'end' })
   }
   const cols = s.map(([m], i) => {
     const h = (y1 - y0) * vals[i] / 1e6 / tope, x = x0 + i * bw + bw * 0.16, w = bw * 0.68
     return `<rect x="${n2(x)}" y="${n2(y1 - h)}" width="${n2(w)}" height="${n2(h)}" fill="${i === imax ? col : tinte(col, 0.5)}"/>` +
-      tx(x + w / 2, y1 + 8.5, String(m)[0].toUpperCase(), { s: 7, w: i === imax ? 'bold' : 'normal', c: i === imax ? col : S, a: 'middle' })
+      tx(x + w / 2, y1 + 8.5, String(m)[0].toUpperCase(), { s: TIPO.ROTULO, w: i === imax ? 'bold' : 'normal', c: i === imax ? col : S, a: 'middle' })
   }).join('')
   const anios = []
   s.forEach(([, a], i) => { const u = anios[anios.length - 1]; if (u && u.a === a) u.f = i; else anios.push({ a, i, f: i }) })
   const llaves = anios.map(({ a, i, f }) => {
     const xa = x0 + i * bw + 1.5, xb = x0 + (f + 1) * bw - 1.5
-    return `<line x1="${n2(xa)}" y1="181" x2="${n2(xb)}" y2="181" stroke="${ORO}" stroke-width="0.6"/>` + tx((xa + xb) / 2, 189.5, a, { s: 7, w: 'bold', c: S, a: 'middle' })
+    return `<line x1="${n2(xa)}" y1="181" x2="${n2(xb)}" y2="181" stroke="${ORO}" stroke-width="0.6"/>` + tx((xa + xb) / 2, 189.5, a, { s: TIPO.ROTULO, w: 'bold', c: S, a: 'middle' })
   }).join('')
   const xp = x0 + imax * bw + bw / 2, yp = y1 - (y1 - y0) * max / 1e6 / tope
   const mes = `${s[imax][0]} ${s[imax][1]}`
   const nota = rot(x0 + 2, 55, 'Mes de mayor recaudación') +
-    tx(x0 + 2, 64.5, mes, { s: 8, w: 'bold', c: col }) +
-    `<path d="M ${n2(x0 + 6 + ancho(mes, 8, { w: 'bold' }))} 62 L ${n2(xp)} 62 L ${n2(xp)} ${n2(yp - 2)}" fill="none" stroke="${col}" stroke-width="0.5"/>` +
+    tx(x0 + 2, 64.5, mes, { s: TIPO.TABLA, w: 'bold', c: col }) +
+    `<path d="M ${n2(x0 + 6 + ancho(mes, TIPO.TABLA, { w: 'bold' }))} 62 L ${n2(xp)} 62 L ${n2(xp)} ${n2(yp - 2)}" fill="none" stroke="${col}" stroke-width="0.5"/>` +
     `<circle cx="${n2(xp)}" cy="${n2(yp - 2)}" r="1.3" fill="${col}"/>`
   const tx0 = 170, tw = W - MX - tx0, rh = 8.7, ty = 86
   const filas = s.map(([m, a], i) => {
     const y = ty + i * rh, top = i === imax
     return (i % 2 ? '' : `<rect x="${tx0}" y="${n2(y - 6.3)}" width="${tw}" height="${rh}" fill="${tinte(col, 0.93)}"/>`) +
-      tx(tx0 + 3, y, `${String(m).slice(0, 3)} ${a}`, { s: 7, w: top ? 'bold' : 'normal', c: top ? col : T }) +
-      tx(tx0 + tw - 3, y, pesos2(vals[i]), { s: 7, w: top ? 'bold' : 'normal', c: top ? col : T, a: 'end' })
+      tx(tx0 + 3, y, `${String(m).slice(0, 3)} ${a}`, { s: TIPO.ROTULO, w: top ? 'bold' : 'normal', c: top ? col : T }) +
+      tx(tx0 + tw - 3, y, pesos2(vals[i]), { s: TIPO.ROTULO, w: top ? 'bold' : 'normal', c: top ? col : T, a: 'end' })
   }).join('')
   const yf = ty + s.length * rh - 6.3
   return marco(d, col, `${g}${cols}${llaves}${nota}
     ${rot(tx0 + 3, 55, d.total_etiqueta)}
-    ${tx(tx0 + 3, 70, d.total, { s: cabe(d.total, tw - 6, 13.5, 9, { w: 'bold' }), w: 'bold', c: col })}
+    ${tx(tx0 + 3, 70, d.total, { s: cabe(d.total, tw - 6, TIPO.LOGRO, TIPO.CUERPO, { w: 'bold' }), w: 'bold', c: col })}
     <line x1="${tx0}" y1="76" x2="${tx0 + tw}" y2="76" stroke="${col}" stroke-width="0.8"/>
     ${filas}
     <line x1="${tx0}" y1="${n2(yf)}" x2="${tx0 + tw}" y2="${n2(yf)}" stroke="${S}" stroke-width="0.4"/>`)
@@ -256,7 +261,7 @@ function composicion(d, col) {
   const p = d.partes.slice(0, 4), tot = p.reduce((t, x) => t + Number(x[1]), 0) || 1
   const tonos = [col, tinte(col, 0.45), tinte(col, 0.68), tinte(col, 0.82)]
   const li = d.lista?.items?.length ? d.lista : null
-  const [svgL, altoL] = li ? lista(li.items.slice(0, 8), MX, 0, AN, li.items.length > 3 ? 2 : 1, 7) : ['', 0]
+  const [svgL, altoL] = li ? lista(li.items.slice(0, 8), MX, 0, AN, li.items.length > 3 ? 2 : 1, TIPO.ROTULO) : ['', 0]
   const alto = 15 + 9 + p.length * 12.5 + (li ? 18 + altoL : 0)
   let y = c.y + 6 + Math.max(0, (190 - c.y - 6 - alto) / 2), x = MX
   let o = ''
@@ -268,7 +273,7 @@ function composicion(d, col) {
   y += 26
   p.forEach(([l, n, t], i) => {
     o += `<rect x="${MX}" y="${n2(y - 6.2)}" width="7" height="7" fill="${tonos[i]}"${i ? ` stroke="${S}" stroke-width="0.3"` : ''}/>` +
-      tx(MX + 12, y, l, { s: 8 }) + tx(W - MX, y, t ?? miles(n), { s: 8.5, w: 'bold', c: i === 0 ? col : T, a: 'end' }) +
+      tx(MX + 12, y, l, { s: TIPO.TABLA }) + tx(W - MX, y, t ?? miles(n), { s: TIPO.CUERPO, w: 'bold', c: i === 0 ? col : T, a: 'end' }) +
       `<line x1="${MX}" y1="${n2(y + 4)}" x2="${W - MX}" y2="${n2(y + 4)}" stroke="${L}" stroke-width="0.35"/>`
     y += 12.5
   })
@@ -301,16 +306,16 @@ function flujo(d, col) {
     dis.items.forEach(([l, n, k], i) => {
       const xx = MX + i * cw
       o += `<rect x="${n2(xx)}" y="${n2(y - 6.2)}" width="7" height="7" fill="${SEM[k] || col}"/>` +
-        tx(xx + 11, y, miles(n), { s: 8.5, w: 'bold' }) + tx(xx + 13 + ancho(miles(n), 8.5, { w: 'bold' }), y, l, { s: 7.5, c: S })
+        tx(xx + 11, y, miles(n), { s: TIPO.CUERPO, w: 'bold' }) + tx(xx + 13 + ancho(miles(n), TIPO.CUERPO, { w: 'bold' }), y, l, { s: TIPO.PIE, c: S })
     })
     y += 8
   }
-  if (d.nota) { o += partir(d.nota, AN, 7.5).slice(0, 2).map((l, i) => tx(MX, y + 6 + i * 9.4, l, { s: 7.5, c: S })).join(''); y += 6 + partir(d.nota, AN, 7.5).slice(0, 2).length * 9.4 }
+  if (d.nota) { o += partir(d.nota, AN, TIPO.PIE).slice(0, 2).map((l, i) => tx(MX, y + 6 + i * 9.4, l, { s: TIPO.PIE, c: S })).join(''); y += 6 + partir(d.nota, AN, TIPO.PIE).slice(0, 2).length * 9.4 }
 
   const ps = d.pasos.slice(0, 6).map(p => typeof p === 'string' ? { t: p } : p)
   const porFila = ps.length <= 4 ? ps.length : 3, filas = Math.ceil(ps.length / porFila)
   const sw = (AN - (porFila - 1) * 8) / porFila
-  const cel = ps.map(p => ({ t: partir(p.t, sw - 2, 8, { w: 'bold' }).slice(0, 3), s: p.s ? partir(p.s, sw - 2, 7).slice(0, 2) : [] }))
+  const cel = ps.map(p => ({ t: partir(p.t, sw - 2, TIPO.TABLA, { w: 'bold' }).slice(0, 3), s: p.s ? partir(p.s, sw - 2, TIPO.ROTULO).slice(0, 2) : [] }))
   const altoF = Array(filas).fill(0)
   cel.forEach((x, i) => { const f = Math.floor(i / porFila); altoF[f] = Math.max(altoF[f], 20 + x.t.length * 9.6 + x.s.length * 8.6) })
   const total = altoF.reduce((a, b) => a + b, 0) + (filas - 1) * 8
@@ -320,14 +325,14 @@ function flujo(d, col) {
     if (k === 0 && i) yf += altoF[f - 1] + 8
     const xx = MX + k * (sw + 8), cy = yf + 7, ult = i === ps.length - 1
     o += `<circle cx="${n2(xx + 7)}" cy="${n2(cy)}" r="6.6" fill="${ult ? col : B}" stroke="${col}" stroke-width="0.8"/>` +
-      tx(xx + 7, cy + 2.8, i + 1, { s: 8, w: 'bold', c: ult ? B : col, a: 'middle' })
+      tx(xx + 7, cy + 2.8, i + 1, { s: TIPO.TABLA, w: 'bold', c: ult ? B : col, a: 'middle' })
     if (!ult && k < porFila - 1) {
       const xa = xx + 17, xb = xx + sw + 6
       o += `<line x1="${n2(xa)}" y1="${n2(cy)}" x2="${n2(xb)}" y2="${n2(cy)}" stroke="${ORO}" stroke-width="0.7"/>` +
         `<path d="M ${n2(xb - 3)} ${n2(cy - 2.4)} L ${n2(xb)} ${n2(cy)} L ${n2(xb - 3)} ${n2(cy + 2.4)}" fill="none" stroke="${ORO}" stroke-width="0.7"/>`
     }
-    o += tx(xx, yf + 26, x.t.join('\n'), { s: 8, w: 'bold', lh: 1.2 })
-    if (x.s.length) o += tx(xx, yf + 26 + x.t.length * 9.6 + 0.5, x.s.join('\n'), { s: 7, c: S, lh: 1.22 })
+    o += tx(xx, yf + 26, x.t.join('\n'), { s: TIPO.TABLA, w: 'bold', lh: 1.2 })
+    if (x.s.length) o += tx(xx, yf + 26 + x.t.length * 9.6 + 0.5, x.s.join('\n'), { s: TIPO.ROTULO, c: S, lh: 1.22 })
   })
   return marco(d, col, c.svg + o)
 }
@@ -349,16 +354,16 @@ function nodos(d, col) {
       `<rect x="${n2(x0)}" y="${n2(y0)}" width="${bw}" height="1.4" fill="${col}"/>`
     if (nd.v != null) {
       const v = typeof nd.v === 'number' ? miles(nd.v) : nd.v
-      t += tx(x, y0 + 12.6, v, { s: cabe(v, bw - 8, 11, 8, { w: 'bold' }), w: 'bold', c: col, a: 'middle' }) +
-        tx(x, y0 + 21, partir(nd.t, bw - 6, 7)[0], { s: 7, c: T, a: 'middle' })
+      t += tx(x, y0 + 12.6, v, { s: cabe(v, bw - 8, TIPO.LOGRO, TIPO.TABLA, { w: 'bold' }), w: 'bold', c: col, a: 'middle' }) +
+        tx(x, y0 + 21, partir(nd.t, bw - 6, TIPO.ROTULO)[0], { s: TIPO.ROTULO, c: T, a: 'middle' })
     } else {
-      const ls = partir(nd.t, bw - 6, 7.5, { w: 'bold' }).slice(0, nd.s ? 1 : 2)
-      t += tx(x, y0 + (nd.s || ls.length > 1 ? 11 : 15.5), ls.join('\n'), { s: 7.5, w: 'bold', a: 'middle', lh: 1.18 })
-      if (nd.s) t += tx(x, y0 + 20, partir(nd.s, bw - 6, 7)[0], { s: 7, c: S, a: 'middle' })
+      const ls = partir(nd.t, bw - 6, TIPO.PIE, { w: 'bold' }).slice(0, nd.s ? 1 : 2)
+      t += tx(x, y0 + (nd.s || ls.length > 1 ? 11 : 15.5), ls.join('\n'), { s: TIPO.PIE, w: 'bold', a: 'middle', lh: 1.18 })
+      if (nd.s) t += tx(x, y0 + 20, partir(nd.s, bw - 6, TIPO.ROTULO)[0], { s: TIPO.ROTULO, c: S, a: 'middle' })
     }
     return t
   }).join('')
-  const sC = cabe(d.centro, rC * 1.6, 15, 8, { w: 'bold' })
+  const sC = cabe(d.centro, rC * 1.6, TIPO.SECCION, TIPO.TABLA, { w: 'bold' })
   const subC = partirRot(d.centro_sub, rC * 1.7)
   return marco(d, col, `${c.svg}${lineas}
     <circle cx="${n2(cx)}" cy="${n2(cy)}" r="${rC + 3}" fill="${B}" stroke="${ORO}" stroke-width="0.6"/>
@@ -374,11 +379,11 @@ function fichas(d, col) {
   const c = cabecera(d, col)
   const it = d.fichas.slice(0, 8), cols = it.length <= 3 ? it.length : it.length <= 4 ? 2 : it.length <= 6 ? 3 : 4, filas = Math.ceil(it.length / cols)
   const gap = 7, y0 = c.y + 6, cw = (AN - gap * (cols - 1)) / cols, chMax = (190 - y0 - gap * (filas - 1)) / filas
-  const renglones = Math.max(...it.map(f => partir(f.t, cw - 15, 8, { w: 'bold' }).length))
+  const renglones = Math.max(...it.map(f => partir(f.t, cw - 15, TIPO.TABLA, { w: 'bold' }).length))
   const compacto = cw < 80 || 33.5 + renglones * 9.6 + 2 > chMax
   const ch = Math.min(compacto ? 56 : 62, chMax)
   const yi = y0 + (190 - y0 - (filas * ch + (filas - 1) * gap)) / 2
-  const sn = compacto ? 11 : 17, st = compacto ? 7.5 : 8, ti = compacto ? 13 : 18
+  const sn = compacto ? TIPO.LOGRO : EXH.CIFRA_MENOR, st = compacto ? TIPO.PIE : TIPO.TABLA, ti = compacto ? 13 : 18
   const cajas = it.map((f, i) => {
     const x = MX + (i % cols) * (cw + gap), y = yi + Math.floor(i / cols) * (ch + gap)
     const ls = partir(f.t, cw - 15, st, { w: 'bold' }).slice(0, 3)
@@ -397,10 +402,10 @@ function fichas(d, col) {
 //   { valor, valor_etiqueta, sub, datos: [[valor, rótulo]], lista: { titulo, items } }
 function ficha(d, col) {
   const li = d.lista?.items?.length ? d.lista : null, dt = (d.datos || []).slice(0, 4)
-  const sv = cabe(d.valor, AN, 40, 16, { f: 'SansLight' })
-  const et = partir(d.valor_etiqueta, AN, 9).slice(0, 2)
+  const sv = cabe(d.valor, AN, EXH.CIFRA, TIPO.SECCION, { f: 'SansLight' })
+  const et = partir(d.valor_etiqueta, AN, TIPO.CUERPO).slice(0, 2)
   const cw = dt.length ? (AN - (dt.length - 1) * 12) / dt.length : 0
-  const cel = dt.map(([v, l]) => ({ v, s: cabe(v, cw - 2, 12, 8, { w: 'bold' }), l: partir(l, cw - 2, 7.5).slice(0, 3) }))
+  const cel = dt.map(([v, l]) => ({ v, s: cabe(v, cw - 2, TIPO.LOGRO, TIPO.TABLA, { w: 'bold' }), l: partir(l, cw - 2, TIPO.PIE).slice(0, 3) }))
   const altoD = dt.length ? 14 + Math.max(...cel.map(x => x.l.length)) * 9.4 + 6 : 0
   const [svgL, altoL] = li ? lista(li.items.slice(0, 8), MX, 0, AN, li.items.length > 2 ? 2 : 1) : ['', 0]
   const bajoV = Math.max(13, sv * 0.2 + 9)
@@ -410,14 +415,14 @@ function ficha(d, col) {
   y += sv * 0.78
   o += tx(MX, y, d.valor, { s: sv, f: 'SansLight', c: col })
   y += bajoV
-  o += tx(MX, y, et.join('\n'), { s: 9, c: T, lh: 1.22 })
+  o += tx(MX, y, et.join('\n'), { s: TIPO.CUERPO, c: T, lh: 1.22 })
   y += (et.length - 1) * 11 + 8
   o += `<rect x="${MX}" y="${n2(y)}" width="18" height="0.9" fill="${ORO}"/><line x1="${MX + 18}" y1="${n2(y + 0.45)}" x2="${W - MX}" y2="${n2(y + 0.45)}" stroke="${L}" stroke-width="0.4"/>`
   y += 14
   cel.forEach((x, i) => {
     const xx = MX + i * (cw + 12)
     if (i) o += `<line x1="${n2(xx - 6)}" y1="${n2(y - 9)}" x2="${n2(xx - 6)}" y2="${n2(y + altoD - 18)}" stroke="${L}" stroke-width="0.4"/>`
-    o += tx(xx, y, x.v, { s: x.s, w: 'bold', c: col }) + tx(xx, y + 10.5, x.l.join('\n'), { s: 7.5, c: S })
+    o += tx(xx, y, x.v, { s: x.s, w: 'bold', c: col }) + tx(xx, y + 10.5, x.l.join('\n'), { s: TIPO.PIE, c: S })
   })
   y += altoD - 6
   if (li) {

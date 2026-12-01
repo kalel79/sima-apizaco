@@ -30,11 +30,34 @@ export const montosEnTexto = t => t == null ? t : String(t)
   // «$79.76 millones» no es un monto en pesos cerrados: se deja como está.
   .replace(/\$\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?!\d)(?!\s*(?:mil\b|millones|millón|M\b|mdp))/gi, (_, e, d) => pesos((e + (d || '')).replace(/,/g, '')))
 
+// Porcentajes: siempre con espacio fijo entre la cifra y el signo («82.57 %»),
+// como pide la ortografía; el espacio no se parte al final del renglón.
+export const PCT = '\u00A0%'
+export const porcentajes = t => typeof t === 'string' ? t.replace(/(\d)[ \u00A0]*%/g, '$1' + PCT) : t
+// Aplica el formato de porcentajes a todos los textos de un dato capturado
+// (acciones con su infografía, fichas, bloques), sin tocar lo guardado en SIMA.
+export function conPorcentajes(v) {
+  if (typeof v === 'string') return porcentajes(v)
+  if (Array.isArray(v)) return v.map(conPorcentajes)
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conPorcentajes(x)]))
+  return v
+}
+
+// Aplica `fn` a todos los textos de un dato capturado.
+function enTextos(v, fn) {
+  if (typeof v === 'string') return fn(v)
+  if (Array.isArray(v)) return v.map(x => enTextos(x, fn))
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enTextos(x, fn)]))
+  return v
+}
+
 // Acción lista para el PDF: textos y cifra con el formato uniforme.
-export const accionConFormato = a => ({
+export const accionConFormato = a0 => { const a = conPorcentajes(a0); return ({
   ...a,
   accion: montosEnTexto(a.accion),
   descripcion: montosEnTexto(a.descripcion),
   pie_foto: montosEnTexto(a.pie_foto),
   cifra_valor: a.cifra_valor ? formatoCifra(a.cifra_valor, a.cifra_etiqueta, a.monto) : a.cifra_valor,
-})
+  // Los montos de la infografía, a pesos cerrados como el resto del documento.
+  diagrama: a.diagrama ? enTextos(a.diagrama, montosEnTexto) : a.diagrama,
+}) }

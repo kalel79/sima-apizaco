@@ -79,8 +79,35 @@ export const GABINETE = [
   ['Rastro Municipal', 'Gerardo Moreno Márquez'],
 ]
 
+// Un texto entre [corchetes] es un marcador por capturar: se resalta en el
+// borrador, se lista en «Pendientes de captura» e impide la versión final.
+export const MARCA_FUNDAMENTO = '[FUNDAMENTO: artículo y fracción]'
+
+// Página legal (después de la portada): datos de identificación del documento.
+// `{periodo}`, `{corte}` y `{logros}` se sustituyen al generar el Informe.
+export const LEGAL = {
+  ayuntamiento: 'Honorable Ayuntamiento de Apizaco, Tlaxcala',
+  administracion: 'Administración 2024 – 2027',
+  filas: [
+    ['Documento', 'Segundo Informe de Gobierno'],
+    ['Presenta', 'Javier Rivera Bonilla, Presidente Municipal'],
+    ['Periodo que se informa', '{periodo}'],
+    ['Fecha de corte', 'Indicadores de desempeño con corte al {corte}'],
+    ['Fundamento', `Ley Municipal del Estado de Tlaxcala, ${MARCA_FUNDAMENTO}`],
+    ['Contenido', '{logros} del periodo, reportados por las áreas municipales con su evidencia'],
+    ['Integración', 'Dirección de Planeación y Evaluación, con información registrada en el Sistema de Información Municipal de Avance (SIMA)'],
+  ],
+  leyenda: 'Documento público de rendición de cuentas. Puede consultarse y reproducirse, total o parcialmente, citando la fuente.',
+}
+
+// Logros cuyo resultado proviene de una fuente externa: llevan su fuente al
+// pie. Mientras no se capture la cita exacta, va el marcador.
+export const FUENTES_LOGRO = [
+  { re: /INAFED|Guía Consultiva de Desempeño Municipal/i, nota: 'Fuente: [FUENTE INAFED]' },
+]
+
 export const PRESENTACION_PARRAFOS = [
-  'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento con lo dispuesto por la Ley Municipal del Estado de Tlaxcala, así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
+  'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento con lo dispuesto por la Ley Municipal del Estado de Tlaxcala ([FUNDAMENTO: artículo y fracción]), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
   'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los Ejes Estratégicos del Plan Municipal de Desarrollo 2024-2027, que guían la política pública local:',
 ]
 export const PRESENTACION_EJES = [
@@ -116,6 +143,7 @@ export const MENSAJE_LEMA = '¡Por un mejor futuro!'
 // por la fecha de corte de los indicadores.
 export const NOTA_METODOLOGICA = [
   'Cada área municipal tiene indicadores con una meta programada mes a mes. El avance de un indicador es su resultado acumulado dividido entre su meta acumulada, expresado en porcentaje.',
+  'El avance puede superar el 100 % cuando el resultado acumulado rebasa la meta programada al corte. Se publica tal como resulta, sin topes ni ajustes.',
   'El semáforo clasifica ese avance en cuatro niveles: óptimo (110 % o más), adecuado (de 90 a 109 %), riesgo (de 70 a 89 %) y crítico (menos de 70 %).',
   'Un indicador aparece «sin meta» cuando no tiene meta programada al corte, aunque reporte resultado: no se califica ni entra en los promedios. Aparece «sin dato» cuando el área no ha reportado resultado.',
   'El avance promedio de un eje o de un área es la suma de los resultados entre la suma de las metas de sus indicadores con meta.',
@@ -138,9 +166,9 @@ export const GLOSARIO = [
 // siguiente (uno principal y uno por eje), cada uno con metas programadas en
 // la MIR de ese año. Todo el contenido sale de este arreglo de datos.
 //
-// Voz: futuro simple en primera persona del plural («renovaremos»,
-// «concluiremos»), elegida para esta página el 26 nov 2026; el resto del
-// Informe va en impersonal. Sin condicionales ni fórmulas de duda. Cada compromiso es una oración de 18 a 28 palabras.
+// Voz: impersonal, como el resto del Informe. Cada renglón enuncia la meta
+// programada en la MIR del año siguiente, sin promesa ni eslogan (redacción
+// aprobada el 1 dic 2026; antes iba en futuro y primera persona).
 //
 // · `metas`: [clave del indicador, qué cuenta, rótulo breve]. El NÚMERO no se
 //   escribe aquí: se lee de la meta anual capturada en SIMA (tabla `metas`,
@@ -156,9 +184,9 @@ export const GLOSARIO = [
 export const AGENDA_ANIO = 2027
 // 'v2' = hoja de ruta (renglones sobre una línea); 'v1' = mosaico de tarjetas.
 export const AGENDA_DISENO = 'v2'
-export const AGENDA_ENTRADILLA = 'En {anio}, último año de esta administración, cerraremos el ciclo de gobierno con metas claras, medibles y a la vista de la ciudadanía. Diez compromisos —uno principal y nueve por eje— guiarán el trabajo de {areas} áreas municipales.'
-export const AGENDA_PRINCIPAL = 'Concluiremos la administración 2024–2027 con las {metas} metas de esta agenda cumplidas y un Apizaco más seguro, mejor iluminado y con servicios cercanos a cada colonia.'
-export const AGENDA_CIERRE = 'Diez compromisos para que el tercer año también se vea en las calles de Apizaco.'
+export const AGENDA_ENTRADILLA = 'La Matriz de Indicadores para Resultados (MIR) {anio} programa las metas del tercer año de la administración. Esta página presenta {metas} de ellas, a cargo de {areas} áreas municipales, con una meta principal por eje.'
+export const AGENDA_PRINCIPAL = 'El cumplimiento de las {metas} metas de esta agenda se evaluará con los indicadores de la MIR {anio} y se informará en el Tercer Informe de Gobierno.'
+export const AGENDA_CIERRE = 'Las metas completas del ejercicio {anio} constan en la MIR aprobada.'
 // Tramos de la ruta. Municipio Solidario y Procuración de Justicia son los
 // «ejes adicionales» de la Presentación del Informe.
 export const AGENDA_TRAMOS = [
@@ -169,50 +197,50 @@ export const AGENDA_TRAMOS = [
 export const AGENDA_EJES = {
   E1: {
     icono: 'local_police',
-    compromiso: 'Concluiremos la certificación de {m1} policías municipales y fortaleceremos la prevención del delito con los comités vecinales de cada colonia.',
+    compromiso: 'Certificación de {m1} policías municipales y operación de los comités vecinales de prevención del delito.',
     metas: [['E1-SP-A1.1-01', 'policías certificados', 'policías certificados'], ['E1-SP-A4.2-01', 'comités vecinales activos', 'comités vecinales'], ['E1-PC-C5-01', 'personas capacitadas en prevención', 'personas capacitadas']],
   },
   E2: {
     icono: 'favorite',
-    compromiso: 'Entregaremos {m1} despensas a familias en situación de vulnerabilidad y ampliaremos los apoyos funcionales para personas con discapacidad y personas adultas mayores.',
+    compromiso: 'Entrega de {m1} despensas a familias en situación de vulnerabilidad y de apoyos funcionales a personas con discapacidad y personas adultas mayores.',
     metas: [['E2-DIF-A5.3-01', 'despensas entregadas', 'despensas'], ['E2-DIF-A5.1-01', 'apoyos funcionales entregados', 'apoyos funcionales'], ['E2-FYD-C2-01', 'espacios deportivos rehabilitados', 'espacios deportivos']],
   },
   E3: {
     icono: 'lightbulb',
-    compromiso: 'Renovaremos {m1} luminarias en calles, parques y accesos, y continuaremos la recuperación de espacios públicos y la rehabilitación de vialidades.',
+    compromiso: 'Renovación de {m1} luminarias en calles, parques y accesos; recuperación de espacios públicos y rehabilitación de vialidades.',
     metas: [['E3-IU-A2.2-01', 'luminarias renovadas', 'luminarias'], ['E3-IU-A2.1-01', 'espacios públicos recuperados', 'espacios recuperados'], ['E3-OP-A1.1-01', 'calles rehabilitadas', 'calles rehabilitadas']],
   },
   E4: {
     icono: 'storefront',
-    compromiso: 'Acompañaremos a {m1} empresas locales en su capacitación y digitalización para fortalecer la economía de Apizaco y la generación de empleo.',
+    compromiso: 'Capacitación y digitalización de {m1} empresas locales.',
     // Los complementarios son de Turismo y Cultura, áreas que SIMA ubica en el Eje 4.
     metas: [['E4-DE-A1.3-01', 'empresas capacitadas o digitalizadas', 'empresas'], ['E4-TUR-A6.2-01', 'eventos culturales difundidos', 'eventos culturales'], ['E4-CUL-C6-02', 'actividades culturales', 'actividades culturales']],
   },
   E5: {
     icono: 'account_balance',
-    compromiso: 'Pondremos en línea {m1:letra} trámites municipales para que la ciudadanía los realice sin filas ni traslados, y rendiremos cuentas en tiempo y forma.',
+    compromiso: 'Puesta en línea de {m1:letra} trámites municipales y entrega en tiempo de la Cuenta Pública.',
     metas: [['E5-ADM-A2.2-01', 'trámites digitalizados disponibles en línea', 'trámites en línea'], ['E5-TES-A6.1-01', 'entregas de la Cuenta Pública en tiempo', 'entregas de Cuenta Pública'], ['E5-CI-A1.1-01', 'auditorías de control interno', 'auditorías internas']],
   },
   TA: {
     icono: 'forest',
-    compromiso: 'Mantendremos en pie {m1} árboles de reforestación y llevaremos la educación ambiental a {m3} escuelas del municipio.',
+    compromiso: 'Conservación de {m1} árboles de reforestación y programas de educación ambiental en {m3} escuelas.',
     metas: [['E6-ECO-C1-01', 'árboles de reforestación en pie', 'árboles en pie'], ['E6-MC-A5.1-01', 'vacunas y esterilizaciones de mascotas', 'vacunas y esterilizaciones'], ['E6-ECO-A3.1-01', 'escuelas con programas ambientales', 'escuelas atendidas']],
   },
   TB: {
     icono: 'wc',
-    compromiso: 'Contaremos con unidades de género en operación en {m1:letra} dependencias municipales para incorporar la igualdad sustantiva en toda la gestión pública.',
+    compromiso: 'Unidades de género en operación en {m1:letra} dependencias municipales.',
     // TODO(Hugo): validar. Solo hay un complementario: el resto de las metas 2027
     // del Instituto de la Mujer valen 4 o 1 y no se distingue si son cantidades.
     metas: [['E7-IMM-C1-01', 'dependencias con unidad de género operativa', 'unidades de género'], ['E7-IMM-A2.3-01', 'módulos de atención a mujeres', 'módulos de atención a mujeres']],
   },
   MS: {
     icono: 'volunteer_activism',
-    compromiso: 'Atenderemos a {m1} personas en las jornadas de Martes Ciudadano para acercar el gobierno municipal a la gente con respuestas oportunas.',
+    compromiso: 'Atención de {m1} personas en las jornadas de Martes Ciudadano.',
     metas: [['E8-DP-A1.1-01', 'personas atendidas en Martes Ciudadano', 'personas atendidas'], ['E8-DP-PRO-01', 'trámites o servicios atendidos en plazo', 'trámites en plazo'], ['E8-PDC-C6-01', 'procesos estandarizados', 'procesos estandarizados']],
   },
   AJ: {
     icono: 'gavel',
-    compromiso: 'Brindaremos {m1} asesorías e intervenciones jurídicas que den certeza legal a la ciudadanía y a los actos del Ayuntamiento.',
+    compromiso: '{m1} asesorías e intervenciones jurídicas a la ciudadanía y a las áreas del Ayuntamiento.',
     metas: [['E9-DJ-A2.1-02', 'asesorías e intervenciones jurídicas', 'asesorías jurídicas'], ['E9-DJ-A2.2-01', 'convenios con visto bueno jurídico', 'convenios revisados'], ['E9-SIN-A1.1-02', 'acciones de vigilancia y fiscalización', 'acciones de vigilancia']],
   },
 }

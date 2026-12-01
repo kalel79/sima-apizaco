@@ -7,11 +7,12 @@ import { F, RATIO } from './recursos.js'
 import { artePortadaPrincipal, artePortadaEje, recortarFoto, fotoPDF, esDocumento, hexARgb, matiz } from './arte.js'
 import { CENTRO } from './pictogramasSvg.js'
 import { dibujarDiagrama, dibujarIcono, diagramaValido, DIAGRAMA_RATIO } from './diagramas.js'
-import { pesos } from './formato.js'
+import { pesos, PCT, porcentajes } from './formato.js'
 import { ocultaCifra } from './infografiasSvg.js'
+import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
-  PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA,
+  PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO,
   AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
@@ -36,14 +37,14 @@ export const PERIODO_LARGO = '1 de septiembre de 2025 – 31 de agosto de 2026'
 const PERIODO_FIN = '2026-08-31'
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
-const pct = v => v == null ? '—' : `${(+v * 100).toFixed(1)}%`
-const pctPMD = v => v == null ? '—' : `${(+v).toFixed(1)}%`
+const pct = v => v == null ? '—' : `${(+v * 100).toFixed(1)}${PCT}`
+const pctPMD = v => v == null ? '—' : `${(+v).toFixed(1)}${PCT}`
 const num = v => Number(v || 0).toLocaleString('es-MX')
 const fechaCorta = f => f ? new Date(`${f}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') : ''
 
 function fuente(doc, fam, estilo, tam, color) {
   doc.setFont(fam, estilo)
-  doc.setFontSize(tam)
+  doc.setFontSize(Math.max(tam, MINIMO))
   if (color) doc.setTextColor(color[0], color[1], color[2])
 }
 const relleno = (doc, c) => doc.setFillColor(c[0], c[1], c[2])
@@ -58,7 +59,7 @@ function opacidad(doc, a, fn) {
 
 // Texto en mayúsculas espaciadas (etiquetas). jsPDF no centra bien con
 // charSpace, así que el ancho se calcula aquí.
-function versalitas(doc, txt, x, y, { tam = 7, color = SUB, cs = 0.45, align = 'left', fam = F.SANS, estilo = 'bold' } = {}) {
+function versalitas(doc, txt, x, y, { tam = T.ROTULO, color = SUB, cs = espaciado(tam), align = 'left', fam = F.SANS, estilo = 'bold' } = {}) {
   const s = String(txt).toUpperCase()
   fuente(doc, fam, estilo, tam, color)
   const w = doc.getTextWidth(s) + cs * (s.length - 1)
@@ -68,7 +69,7 @@ function versalitas(doc, txt, x, y, { tam = 7, color = SUB, cs = 0.45, align = '
 }
 
 // Parte una etiqueta en versalitas en renglones que quepan con su tracking.
-function lineasVersalitas(doc, txt, ancho, tam, cs) {
+function lineasVersalitas(doc, txt, ancho, tam = T.ROTULO, cs = espaciado(tam)) {
   fuente(doc, F.SANS, 'bold', tam)
   const mide = t => doc.getTextWidth(t) + cs * (t.length - 1)
   const out = []
@@ -90,7 +91,7 @@ function lineas(doc, txt, ancho, fam, estilo, tam) {
 // último renglón de cada párrafo, y uno que quedaría demasiado abierto, va
 // alineado a la izquierda. La fuente ya debe estar puesta.
 function renglon(doc, l, x, y, ancho, justificar) {
-  const p = String(l).trim().split(/\s+/)
+  const p = String(l).trim().split(/ +/)
   const anchos = p.map(w => doc.getTextWidth(w))
   const esp = doc.getTextWidth(' ')
   const gap = p.length > 1 ? (ancho - anchos.reduce((t, w) => t + w, 0)) / (p.length - 1) : 0
@@ -137,11 +138,23 @@ function texto(doc, l, x, y) {
 const PENDIENTE = /\[[^\]]{1,60}\]/g
 const CAMPOS_PENDIENTES = [['accion', 'Título'], ['descripcion', 'Descripción'], ['lugar', 'Lugar'], ['pie_foto', 'Pie de foto'], ['cifra_valor', 'Cifra'], ['cifra_etiqueta', 'Rótulo de la cifra']]
 // Registra los pendientes de la acción con la página donde se publica.
-function anotarPendientes(doc, ctx, a, seccion) {
+function anotarPendientes(doc, ctx, a, seccion, conPie = true) {
   if (!ctx.pendientes) return
   CAMPOS_PENDIENTES.forEach(([k, campo]) => (String(a[k] ?? '').match(PENDIENTE) || []).forEach(m =>
     ctx.pendientes.push({ pag: doc.getNumberOfPages(), eje: String(seccion).split(' · ')[0], logro: sinPunto(a.accion), campo, marca: m })))
+  // La nota de fuente va en el pie de foto: un logro en renglón compacto no la lleva.
+  if (conPie && fuenteDe(a)) anotarFijos(doc, ctx, fuenteDe(a), sinPunto(a.accion), 'Fuente')
 }
+
+// Marcadores del contenido fijo (fundamento legal, fuentes): se anotan como
+// pendientes `fijo`, que además impiden la versión final.
+function anotarFijos(doc, ctx, textos, logro, campo) {
+  if (!ctx.pendientes) return
+  ;[].concat(textos).forEach(t => (String(t ?? '').match(PENDIENTE) || []).forEach(m =>
+    ctx.pendientes.push({ pag: doc.getNumberOfPages(), eje: '', logro, campo, marca: m, fijo: true })))
+}
+// Fuente externa de un logro (nota al pie), si la tiene.
+const fuenteDe = a => FUENTES_LOGRO.find(f => f.re.test(`${a.accion || ''} ${a.cifra_etiqueta || ''} ${a.descripcion || ''}`))?.nota || ''
 
 function marco(doc, color, inset, lw) {
   trazo(doc, color); doc.setLineWidth(lw)
@@ -152,8 +165,8 @@ function marco(doc, color, inset, lw) {
 function encabezado(doc, ctx, seccion, color = GUINDA) {
   const lh = 8.2
   doc.addImage(ctx.imgs.logoGuinda.data, 'PNG', ML, 9, lh * RATIO.logo, lh, 'logoGuinda', 'FAST')
-  versalitas(doc, 'Segundo Informe de Gobierno · Apizaco', ML + lh * RATIO.logo + 3, 14.2, { tam: 6.5, color: GUINDA, cs: 0.4 })
-  versalitas(doc, seccion, W - ML, 14.2, { tam: 6.5, color, cs: 0.4, align: 'right' })
+  versalitas(doc, 'Segundo Informe de Gobierno · Apizaco', ML + lh * RATIO.logo + 3, 14.2, { color: GUINDA })
+  versalitas(doc, seccion, W - ML, 14.2, { color, align: 'right' })
   trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML, 19.5, W - ML, 19.5)
 }
 
@@ -164,8 +177,8 @@ function nuevaPagina(doc, ctx, seccion, color) {
 }
 
 // Apertura de sección: etiqueta, título y filete dorado. Devuelve la Y libre.
-function apertura(doc, y, etiqueta, titulo, color = GUINDA, tamTitulo = 30) {
-  versalitas(doc, etiqueta, ML, y, { tam: 7.5, color, cs: 0.6 })
+function apertura(doc, y, etiqueta, titulo, color = GUINDA, tamTitulo = T.PAGINA) {
+  versalitas(doc, etiqueta, ML, y, { color })
   const ls = lineas(doc, titulo, CW, F.SERIF, 'normal', tamTitulo)
   const lh = altoLinea(tamTitulo, 1.05)
   doc.setTextColor(TINTA[0], TINTA[1], TINTA[2])
@@ -175,7 +188,7 @@ function apertura(doc, y, etiqueta, titulo, color = GUINDA, tamTitulo = 30) {
   return yr + 10
 }
 
-function parrafos(doc, ctx, textos, y, { tam = 10.5, color = [58, 46, 48], seccion, gap = 4 } = {}) {
+function parrafos(doc, ctx, textos, y, { tam = T.CUERPO, color = [58, 46, 48], seccion, gap = 4 } = {}) {
   const lh = altoLinea(tam, 1.45)
   textos.forEach(p => {
     const ls = lineas(doc, p, CW, F.SANS, 'normal', tam)
@@ -193,18 +206,20 @@ function parrafos(doc, ctx, textos, y, { tam = 10.5, color = [58, 46, 48], secci
 // Franja de cifras clave: filete superior grueso, divisiones finas.
 function franjaCifras(doc, y, cifras, color = GUINDA) {
   const cw = CW / cifras.length
+  // Los rótulos van completos, hasta en tres renglones: la franja crece con ellos.
+  const rotulos = cifras.map(([, l]) => lineasVersalitas(doc, l, cw - 7).slice(0, 3))
+  const mas = Math.max(0, Math.max(...rotulos.map(r => r.length)) - 2) * 3.1
   trazo(doc, TINTA); doc.setLineWidth(0.6); doc.line(ML, y, W - ML, y)
   cifras.forEach(([v, l], i) => {
     const x = ML + i * cw
-    if (i) { trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(x, y + 3, x, y + 19) }
-    fuente(doc, F.LIGHT, 'normal', 24, color)
-    ajustar(doc, String(v), F.LIGHT, 'normal', 24, cw - 7, 14)  // montos largos
+    if (i) { trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(x, y + 3, x, y + 19 + mas) }
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA, color)
+    ajustar(doc, String(v), F.LIGHT, 'normal', D.CIFRA, cw - 7, T.SECCION)  // montos largos
     doc.text(String(v), x + (i ? 4 : 0), y + 11.5)
-    lineasVersalitas(doc, l, cw - 7, 6.3, 0.35).slice(0, 2)
-      .forEach((t, k) => versalitas(doc, t, x + (i ? 4 : 0), y + 16 + k * 2.9, { tam: 6.3, cs: 0.35 }))
+    rotulos[i].forEach((t, k) => versalitas(doc, t, x + (i ? 4 : 0), y + 16 + k * 3.1))
   })
-  trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(ML, y + 23, W - ML, y + 23)
-  return y + 31
+  trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(ML, y + 23 + mas, W - ML, y + 23 + mas)
+  return y + 31 + mas
 }
 
 // Datos de presentación de un eje a partir de v_resumen_ejes + catálogo.
@@ -234,42 +249,77 @@ export async function portadaPrincipal(doc, ctx) {
   const eh = 74, ew = eh * RATIO.escudo
   doc.addImage(ctx.imgs.escudoDorado.data, 'PNG', (W - ew) / 2, 34, ew, eh, 'escudoDorado', 'SLOW')
 
-  versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala', W / 2, 124, { tam: 8.5, color: DORADO_CLARO, cs: 0.55, align: 'center' })
-  versalitas(doc, 'Administración 2024 – 2027', W / 2, 129.5, { tam: 7, color: [226, 196, 202], cs: 0.8, align: 'center', estilo: 'normal' })
+  versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala', W / 2, 124, { tam: T.CUERPO, color: DORADO_CLARO, align: 'center' })
+  versalitas(doc, 'Administración 2024 – 2027', W / 2, 129.5, { color: [226, 196, 202], align: 'center', estilo: 'normal' })
 
   relleno(doc, DORADO); doc.rect(W / 2 - 8, 147, 16, 0.4, 'F')
-  versalitas(doc, 'Segundo', W / 2, 160, { tam: 15, color: DORADO, cs: 2.4, align: 'center' })
-  fuente(doc, F.SERIF, 'normal', 62, BLANCO)
+  versalitas(doc, 'Segundo', W / 2, 160, { tam: T.SECCION, color: DORADO, cs: 2.4, align: 'center' })
+  fuente(doc, F.SERIF, 'normal', D.PORTADA, BLANCO)
   doc.text('Informe de', W / 2, 184, { align: 'center' })
   doc.text('Gobierno', W / 2, 205.5, { align: 'center' })
   relleno(doc, DORADO); doc.rect(W / 2 - 20, 213, 40, 0.6, 'F')
-  fuente(doc, F.SANS, 'normal', 10.5, [238, 222, 225])
+  fuente(doc, F.SANS, 'normal', T.LOGRO, [238, 222, 225])
   doc.text(PERIODO_LARGO, W / 2, 223, { align: 'center' })
 
   trazo(doc, DORADO); doc.setLineWidth(0.2); doc.line(26, 241, W - 26, 241)
   const lh = 17
   doc.addImage(ctx.imgs.logoBlanco.data, 'PNG', 26, 246, lh * RATIO.logo, lh, 'logoBlanco', 'FAST')
-  fuente(doc, F.SERIF, 'normal', 16, BLANCO)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, BLANCO)
   doc.text('Javier Rivera Bonilla', W - 26, 254, { align: 'right' })
-  versalitas(doc, 'Presidente Municipal', W - 26, 259.5, { tam: 7, color: DORADO_CLARO, cs: 0.6, align: 'right' })
+  versalitas(doc, 'Presidente Municipal', W - 26, 259.5, { color: DORADO_CLARO, align: 'right' })
 }
 
-// ── Índice (página 2, se llena al final) ─────────────────────────────────────
-export function indice(doc, ctx, entradas) {
-  doc.setPage(2)
+// ── Página legal (después de la portada) ─────────────────────────────────────
+// Identificación del documento: Ayuntamiento, periodo, corte, fundamento,
+// área integradora y leyenda de documento público. Sin encabezado ni folio.
+export function paginaLegal(doc, ctx, { corteLargo, nLogros }) {
+  doc.addPage('letter', 'portrait')
+  const page = doc.getNumberOfPages()
+  ctx.portadas.add(page)
+  const eh = 20, ew = eh * RATIO.escudo, X = ML + 12, AN = CW - 24
+  let y = 118
+  doc.addImage(ctx.imgs.escudoGuinda.data, 'PNG', X, y, ew, eh, 'escudoGuinda', 'SLOW')
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA); doc.text(LEGAL.ayuntamiento, X + ew + 6, y + 9)
+  versalitas(doc, LEGAL.administracion, X + ew + 6, y + 14.5, { color: GUINDA })
+  y += eh + 9
+  relleno(doc, DORADO); doc.rect(X, y, 22, 0.6, 'F')
+  y += 9
+  const valores = { periodo: `del ${PERIODO_LARGO.replace(' – ', ' al ')}`, corte: corteLargo, logros: nLogros === 1 ? 'Un logro' : `${nLogros} logros` }
+  const wR = 44, lh = altoLinea(T.CUERPO, 1.4)
+  LEGAL.filas.forEach(([rotulo, valor]) => {
+    const t = valor.replace(/\{(periodo|corte|logros)\}/g, (_, k) => valores[k])
+    anotarFijos(doc, ctx, t, 'Página legal', rotulo)
+    versalitas(doc, rotulo, X, y)
+    const ls = lineas(doc, t, AN - wR, F.SANS, 'normal', T.CUERPO)
+    fuente(doc, F.SANS, 'normal', T.CUERPO, TINTA); nuevoCampo()
+    ls.forEach((l, i) => texto(doc, l, X + wR, y + i * lh))
+    y += ls.length * lh + 2.6
+    trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(X, y - 1.6, X + AN, y - 1.6)
+    y += 2.6
+  })
+  y += 4
+  const ley = lineas(doc, LEGAL.leyenda, AN, F.SERIF, 'italic', T.LOGRO)
+  fuente(doc, F.SERIF, 'italic', T.LOGRO, SUB)
+  ley.forEach((l, i) => doc.text(l, X, y + i * altoLinea(T.LOGRO, 1.3)))
+  return page
+}
+
+// ── Índice (se llena al final) ───────────────────────────────────────────
+export function indice(doc, ctx, entradas, pagina = 2) {
+  doc.setPage(pagina)
   encabezado(doc, ctx, 'Contenido')
   let y = apertura(doc, 34, 'Segundo Informe de Gobierno', 'Contenido')
   const fila = (e, conEje) => {
     const x = ML + (conEje ? 14 : 0)
     if (conEje) {
       relleno(doc, hexARgb(e.color)); doc.rect(ML, y - 3.6, 9, 4.6, 'F')
-      versalitas(doc, e.cod, ML + 4.5, y - 0.4, { tam: 6, color: BLANCO, cs: 0.2, align: 'center' })
+      versalitas(doc, e.cod, ML + 4.5, y - 0.4, { color: BLANCO, align: 'center' })
     }
-    fuente(doc, F.SERIF, 'normal', 13, TINTA)
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     const t = doc.splitTextToSize(e.label, CW - 40 - (conEje ? 14 : 0))[0]
     doc.text(t, x, y)
     const tw = doc.getTextWidth(t)
-    fuente(doc, F.SANS, 'bold', 10, GUINDA)
+    fuente(doc, F.SANS, 'bold', T.CUERPO, GUINDA)
     const pn = String(e.page)
     doc.text(pn, W - ML, y, { align: 'right' })
     doc.link(ML, y - 5, CW, 7, { pageNumber: e.page })
@@ -280,13 +330,13 @@ export function indice(doc, ctx, entradas) {
   }
   entradas.filter(e => !e.cod && !e.anexo).forEach(e => fila(e, false))
   y += 4
-  versalitas(doc, 'Ejes del Plan Municipal de Desarrollo y ejes adicionales', ML, y, { tam: 7.5, color: GUINDA, cs: 0.6 })
+  versalitas(doc, 'Ejes del Plan Municipal de Desarrollo y ejes adicionales', ML, y, { color: GUINDA })
   y += 9
   entradas.filter(e => e.cod).forEach(e => fila(e, true))
   const anexos = entradas.filter(e => e.anexo)
   if (anexos.length) {
     y += 4
-    versalitas(doc, 'Anexo', ML, y, { tam: 7.5, color: GUINDA, cs: 0.6 })
+    versalitas(doc, 'Anexo', ML, y, { color: GUINDA })
     y += 9
     anexos.forEach(e => fila(e, false))
   }
@@ -297,28 +347,29 @@ export function presentacion(doc, ctx, ejes) {
   let y = nuevaPagina(doc, ctx, 'Presentación')
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'Segundo Informe de Gobierno', 'Presentación')
+  anotarFijos(doc, ctx, PRESENTACION_PARRAFOS, 'Presentación', 'Fundamento legal')
   y = parrafos(doc, ctx, PRESENTACION_PARRAFOS, y, { seccion: 'Presentación' })
   y += 2
   PRESENTACION_EJES.forEach((l, i) => {
     const e = ejes[i]
     const col = e ? hexARgb(e.color_hex || '#7B1F2C') : GUINDA
     relleno(doc, col); doc.rect(ML, y - 3.4, 1.4, 4.6, 'F')
-    fuente(doc, F.SERIF, 'normal', 13, TINTA)
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     doc.text(l.replace(/^(\d+|Transversal [AB])\.\s*/, ''), ML + 5, y)
-    versalitas(doc, (l.match(/^(\d+|Transversal [AB])/)?.[0] || '').replace(/^(\d+)$/, 'Eje $1').replace('Transversal', 'Eje transversal'), W - ML, y, { tam: 6.5, color: col, cs: 0.8, align: 'right' })
+    versalitas(doc, (l.match(/^(\d+|Transversal [AB])/)?.[0] || '').replace(/^(\d+)$/, 'Eje $1').replace('Transversal', 'Eje transversal'), W - ML, y, { color: col, align: 'right' })
     y += 8.5
   })
   y += 3
-  fuente(doc, F.SANS, 'normal', 10.5, [58, 46, 48])
+  fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
   doc.text(PRESENTACION_ADICIONALES_TEXTO, ML, y)
   y += 9
   PRESENTACION_ADICIONALES.forEach((l, i) => {
     const e = ejes[PRESENTACION_EJES.length + i]
     const col = e ? hexARgb(e.color_hex || '#7B1F2C') : GUINDA
     relleno(doc, col); doc.rect(ML, y - 3.4, 1.4, 4.6, 'F')
-    fuente(doc, F.SERIF, 'normal', 13, TINTA)
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     doc.text(l, ML + 5, y)
-    versalitas(doc, 'Eje adicional', W - ML, y, { tam: 6.5, color: col, cs: 0.8, align: 'right' })
+    versalitas(doc, 'Eje adicional', W - ML, y, { color: col, align: 'right' })
     y += 8.5
   })
   return page
@@ -340,36 +391,36 @@ export function mensajePresidente(doc, ctx) {
   y = apertura(doc, y + 4, 'Mensaje del', 'Presidente Municipal')
 
   // Cita de apertura junto a la foto; la firma va una sola vez, al final.
-  const tw = foto ? CW - pw - 20 : 150, lhQ = altoLinea(14.5, 1.3)
-  fuente(doc, F.SERIF, 'normal', 40, DORADO)
+  const tw = foto ? CW - pw - 20 : 150, lhQ = altoLinea(T.SECCION, 1.3)
+  fuente(doc, F.SERIF, 'normal', D.PORTADILLA, DORADO)
   doc.text('“', ML - 1, y + 10)
-  const primero = lineas(doc, MENSAJE_PRESIDENTE[0], tw, F.SERIF, 'italic', 14.5)
-  fuente(doc, F.SERIF, 'italic', 14.5, GUINDA)
+  const primero = lineas(doc, MENSAJE_PRESIDENTE[0], tw, F.SERIF, 'italic', T.SECCION)
+  fuente(doc, F.SERIF, 'italic', T.SECCION, GUINDA)
   primero.forEach((l, i) => renglon(doc, l, ML + 12, y + 8 + i * lhQ, tw, i < primero.length - 1))
   y += 8 + primero.length * lhQ + 8
   if (foto) y = Math.max(y, y0 + ph + 8)
   const cuerpo = MENSAJE_PRESIDENTE.slice(1, -1)
   y = parrafos(doc, ctx, cuerpo, y, { seccion: 'Mensaje del Presidente Municipal' })
   if (y > PIE - 38) y = nuevaPagina(doc, ctx, 'Mensaje del Presidente Municipal')
-  fuente(doc, F.SERIF, 'italic', 17, GUINDA)
+  fuente(doc, F.SERIF, 'italic', T.SECCION, GUINDA)
   doc.text(MENSAJE_LEMA, ML, y + 5)
   y += 14
   trazo(doc, DORADO); doc.setLineWidth(0.3); doc.line(W - ML - 70, y, W - ML, y)
-  fuente(doc, F.SERIF, 'normal', 14, TINTA)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text('Javier Rivera Bonilla', W - ML, y + 7, { align: 'right' })
-  versalitas(doc, 'Presidente Municipal de Apizaco', W - ML, y + 12, { tam: 6.8, color: SUB, cs: 0.55, align: 'right' })
-  fuente(doc, F.SANS, 'normal', 8.5, SUB)
+  versalitas(doc, 'Presidente Municipal de Apizaco', W - ML, y + 12, { color: SUB, align: 'right' })
+  fuente(doc, F.SANS, 'normal', T.TABLA, SUB)
   doc.text(MENSAJE_PRESIDENTE[MENSAJE_PRESIDENTE.length - 1], W - ML, y + 17, { align: 'right' })
   return page
 }
 
 // Tablas con el estilo del Informe.
 function tabla(doc, ctx, seccion, color, opciones) {
-  const { didParseCell, ...resto } = opciones
+  const { didParseCell, styles = {}, ...resto } = opciones
   autoTable(doc, {
     margin: { left: ML, right: ML, top: 28, bottom: 22 },
-    styles: { font: F.SANS, fontSize: 8.5, cellPadding: { top: 2.4, bottom: 2.4, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
-    headStyles: { font: F.SANS, fontStyle: 'bold', fillColor: color, textColor: BLANCO, fontSize: 7.5, lineWidth: 0, halign: 'center' },
+    styles: { font: F.SANS, fontSize: T.TABLA, cellPadding: { top: 2.4, bottom: 2.4, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak', ...styles },
+    headStyles: { font: F.SANS, fontStyle: 'bold', fillColor: color, textColor: BLANCO, fontSize: T.ROTULO, lineWidth: 0, halign: 'center' },
     alternateRowStyles: { fillColor: ALT },
     didDrawPage: data => { if (data.pageNumber > 1) encabezado(doc, ctx, seccion, color) },
     ...resto,
@@ -388,6 +439,7 @@ export function cabildo(doc, ctx) {
   y = apertura(doc, y + 4, 'H. Ayuntamiento de Apizaco · 2024 – 2027', 'Integrantes del H. Cabildo')
   tabla(doc, ctx, 'Integrantes del H. Cabildo', GUINDA, {
     startY: y, head: [['Cargo', 'Nombre']], body: CABILDO,
+    styles: { cellPadding: { top: 3, bottom: 3, left: 3, right: 3 } },
     columnStyles: { 0: { cellWidth: 92, textColor: SUB }, 1: { fontStyle: 'bold' } },
   })
   return page
@@ -397,11 +449,16 @@ export function gabinete(doc, ctx) {
   let y = nuevaPagina(doc, ctx, 'Gabinete Municipal')
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'H. Ayuntamiento de Apizaco · 2024 – 2027', 'Gabinete Municipal')
-  tabla(doc, ctx, 'Gabinete Municipal', GUINDA, {
-    startY: y, head: [['Cargo / Dependencia', 'Titular']], body: GABINETE,
-    styles: { font: F.SANS, fontSize: 7.4, cellPadding: { top: 1, bottom: 1, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle' },
-    columnStyles: { 0: { cellWidth: 98, textColor: SUB }, 1: { fontStyle: 'bold' } },
-  })
+  // Dos columnas: el directorio se reparte en dos tablas parejas, con aire
+  // entre filas (en una sola no cabría sin apretar los renglones).
+  const mitad = Math.ceil(GABINETE.length / 2), sep = 8, wc = (CW - sep) / 2
+  const op = {
+    startY: y, head: [['Cargo / Dependencia', 'Titular']],
+    styles: { cellPadding: { top: 2, bottom: 2, left: 2.2, right: 2.2 } },
+    columnStyles: { 0: { cellWidth: wc * 0.54, textColor: SUB }, 1: { fontStyle: 'bold' } },
+  }
+  tabla(doc, ctx, 'Gabinete Municipal', GUINDA, { ...op, body: GABINETE.slice(0, mitad), margin: { left: ML, right: ML + wc + sep, top: 28, bottom: 22 } })
+  tabla(doc, ctx, 'Gabinete Municipal', GUINDA, { ...op, body: GABINETE.slice(mitad), margin: { left: ML + wc + sep, right: ML, top: 28, bottom: 22 } })
   return page
 }
 
@@ -428,13 +485,13 @@ const NOTA_REGIDURIA = 'Los montos corresponden a recursos del Ayuntamiento gest
 // recuadro punteado con su rótulo (y la anotación en pendientes); en la
 // versión final no se dibuja nada. Devuelve si ocupó el espacio.
 function fotoCabildo(doc, ctx, foto, x, y, w, h, rotulo, integrante) {
-  if (foto) { doc.addImage(fotoPDF(foto, w / h, w), 'JPEG', x, y, w, h, undefined, 'FAST'); return true }
+  if (foto) { doc.addImage(fotoPDF(foto, w / h, w), 'JPEG', x, y, w, h, undefined, 'FAST'); anotarResolucion(doc, ctx, 'Cabildo', foto, w / h, w, integrante); return true }
   ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: integrante, campo: 'Fotografía', marca: `[${rotulo}]` })
   if (!OPC.borrador) return false
   relleno(doc, CB.FONDO); doc.rect(x, y, w, h, 'F')
   trazo(doc, SUB); doc.setLineWidth(0.25); doc.setLineDashPattern([1.2, 1.2], 0); doc.rect(x, y, w, h, 'S'); doc.setLineDashPattern([], 0)
-  const ls = lineas(doc, `[${rotulo}]`, w - 6, F.SANS, 'normal', 7.5)
-  fuente(doc, F.SANS, 'normal', 7.5, SUB)
+  const ls = lineas(doc, `[${rotulo}]`, w - 6, F.SANS, 'normal', T.PIE)
+  fuente(doc, F.SANS, 'normal', T.PIE, SUB)
   ls.forEach((l, i) => doc.text(l, x + w / 2, y + h / 2 + (i - (ls.length - 1) / 2) * 3.4, { align: 'center' }))
   return true
 }
@@ -450,24 +507,23 @@ function paginaCabildo(doc, ctx, f) {
   // ── Zona B · Banda del titular ──
   let y = CB.Y_BANDA
   relleno(doc, GUINDA); doc.rect(0, y, W, CB.H_BANDA, 'F')
-  versalitas(doc, f.rotulo, MX, y + 10.5, { tam: 7.5, color: CB.DORADO_TXT, cs: 0.7 })
-  ajustar(doc, f.nombre, F.SERIF, 'normal', 32, AW, 26)
+  versalitas(doc, f.rotulo, MX, y + 10.5, { color: CB.DORADO_TXT })
+  ajustar(doc, f.nombre, F.SERIF, 'normal', T.PAGINA, AW, T.DESTACADO)
   doc.setTextColor(255, 255, 255); doc.text(f.nombre, MX, y + 23.5)
   if (f.adscripcion) {
-    ajustar(doc, f.adscripcion, F.SANS, 'normal', 10.5, AW, 8.5)
+    ajustar(doc, f.adscripcion, F.SANS, 'normal', T.CUERPO, AW, T.ROTULO)
     doc.setTextColor(255, 255, 255); nuevoCampo(); texto(doc, f.adscripcion, MX, y + 30.5); pend('Adscripción', f.adscripcion)
   }
   // Cifras a la derecha, alineadas abajo, con filete dorado a la izquierda.
-  const TAM_ROT = 5.8, CS_ROT = 0.55
-  const anchoRot = t => { fuente(doc, F.SANS, 'bold', TAM_ROT); const s = String(t).toUpperCase(); return doc.getTextWidth(s) + CS_ROT * (s.length - 1) }
+  const anchoRot = t => { fuente(doc, F.SANS, 'bold', T.ROTULO); const s = String(t).toUpperCase(); return doc.getTextWidth(s) + espaciado(T.ROTULO) * (s.length - 1) }
   let xc = W - MX
   ;[...(f.cifras || [])].reverse().forEach(([v, l]) => {
-    fuente(doc, F.SERIF, 'normal', 25)
+    fuente(doc, F.SERIF, 'normal', D.CIFRA)
     const w = Math.max(doc.getTextWidth(String(v)), anchoRot(l)) + 4
     xc -= w
     relleno(doc, CB.DORADO); doc.rect(xc, y + CB.H_BANDA - 18.4, 0.55, 13.6, 'F')
-    fuente(doc, F.SERIF, 'normal', 25, BLANCO); nuevoCampo(); texto(doc, String(v), xc + 2.6, y + CB.H_BANDA - 10.6)
-    versalitas(doc, l, xc + 2.6, y + CB.H_BANDA - 5.4, { tam: TAM_ROT, color: CB.DORADO_TXT, cs: CS_ROT })
+    fuente(doc, F.SERIF, 'normal', D.CIFRA, BLANCO); nuevoCampo(); texto(doc, String(v), xc + 2.6, y + CB.H_BANDA - 10.6)
+    versalitas(doc, l, xc + 2.6, y + CB.H_BANDA - 5.4, { color: CB.DORADO_TXT })
     pend('Cifra de la banda', v)
     xc -= 7
   })
@@ -475,35 +531,35 @@ function paginaCabildo(doc, ctx, f) {
 
   // ── Zona C · Logro destacado ──
   const d = f.destacado
-  const FW = 225 * PT, FH = 138 * PT, H_C = FH + 5.5
+  const FH = 138 * PT, FW = FH * RATIOS_FOTO[0], H_C = FH + 5.5
   if (d) {
     const hay = fotoCabildo(doc, ctx, d.foto, MX, y, FW, FH, 'Fotografía 1 · acción principal', f.nombre)
     if (hay && d.pie) {
-      // El pie va en un solo renglón: reduce su cuerpo antes de cortarse.
-      ajustar(doc, d.pie, F.SERIF, 'italic', 8.2, FW, 6.8)
-      const tp = doc.getFontSize(), lp = lineas(doc, d.pie, FW, F.SERIF, 'italic', tp).slice(0, 1)
-      fuente(doc, F.SERIF, 'italic', tp, SUB); nuevoCampo(); lp.forEach(l => texto(doc, l, MX, y + FH + 3.6)); pend('Pie de foto', d.pie)
+      // El pie va en uno o dos renglones.
+      const lp = lineas(doc, d.pie, FW, F.SERIF, 'italic', T.PIE).slice(0, 2)
+      fuente(doc, F.SERIF, 'italic', T.PIE, SUB); nuevoCampo(); lp.forEach((l, i) => texto(doc, l, MX, y + FH + 3.4 + i * 3)); pend('Pie de foto', d.pie)
     }
     const x = hay ? MX + FW + 6.5 : MX, w = W - MX - x
-    versalitas(doc, d.antetitulo || 'Acción principal', x, y + 2.6, { tam: 6.8, color: GUINDA, cs: 0.6 })
-    // El título va en dos renglones: si no cabe, reduce su cuerpo antes de cortarse.
-    let tTit = 20, lt = []
-    do { lt = lineas(doc, d.titulo, w, F.SERIF, 'normal', tTit); if (lt.length <= 2 || tTit <= 13) break; tTit -= 0.5 } while (true)
-    lt = lt.slice(0, 2)
+    versalitas(doc, d.antetitulo || 'Acción principal', x, y + 2.6, { color: GUINDA })
+    // El título va en dos renglones: si no cabe, baja un escalón de la escala
+    // (en el último admite tres) antes de cortarse.
+    let tTit = T.DESTACADO, lt = []
+    for (const paso of escalones(T.DESTACADO, T.SECCION)) { tTit = paso; lt = lineas(doc, d.titulo, w, F.SERIF, 'normal', tTit); if (lt.length <= 2) break }
+    lt = lt.slice(0, tTit === T.SECCION ? 3 : 2)
     const pasoTit = 7.4 * tTit / 20
     fuente(doc, F.SERIF, 'normal', tTit, TINTA); nuevoCampo()
     lt.forEach((l, i) => texto(doc, l, x, y + 11 + i * pasoTit)); pend('Título del destacado', d.titulo)
     let yt = y + 11 + (lt.length - 1) * pasoTit + 6.2
     // El párrafo reduce su cuerpo hasta caber sobre las cifras del logro.
     const yCif = y + FH - 7.4
-    let tam = 9.6, lp = []
-    do { lp = lineas(doc, d.texto, w, F.SANS, 'normal', tam); if (yt + (lp.length - 1) * altoLinea(tam, 1.38) <= yCif - 2.2 || tam <= 7.6) break; tam -= 0.2 } while (true)
+    let tam = T.CUERPO, lp = []
+    for (const paso of escalones(T.CUERPO, T.PIE)) { tam = paso; lp = lineas(doc, d.texto, w, F.SANS, 'normal', tam); if (yt + (lp.length - 1) * altoLinea(tam, 1.38) <= yCif - 2.2) break }
     fuente(doc, F.SANS, 'normal', tam, [58, 46, 48]); nuevoCampo()
     lp.forEach((l, i) => renglon(doc, l, x, yt + i * altoLinea(tam, 1.38), w, i < lp.length - 1)); pend('Texto del destacado', d.texto)
     ;(d.cifras || []).slice(0, 2).forEach(([v, l], i) => {
       const xx = x + i * (w / 2)
-      fuente(doc, F.SANS, 'bold', 13, GUINDA); nuevoCampo(); texto(doc, String(v), xx, yCif + 4.6)
-      versalitas(doc, l, xx, yCif + 8.6, { tam: 5.8, color: SUB, cs: 0.5 }); pend('Cifra del destacado', v)
+      fuente(doc, F.SANS, 'bold', T.LOGRO, GUINDA); nuevoCampo(); texto(doc, String(v), xx, yCif + 4.6)
+      versalitas(doc, l, xx, yCif + 8.6, { color: SUB }); pend('Cifra del destacado', v)
     })
     y += H_C + 4.5
   }
@@ -512,9 +568,9 @@ function paginaCabildo(doc, ctx, f) {
   const inv = f.montos
   if (inv?.rubros?.length) {
     trazo(doc, CB.LINEA); doc.setLineWidth(0.25); doc.line(MX, y - 2, W - MX, y - 2)
-    versalitas(doc, f.regiduria ? 'Recursos gestionados' : 'En qué se invirtió', MX, y + 3, { tam: 6.8, color: GUINDA, cs: 0.6 })
+    versalitas(doc, f.regiduria ? 'Recursos gestionados' : 'En qué se invirtió', MX, y + 3, { color: GUINDA })
     const tt = `${f.regiduria ? 'Recurso municipal gestionado' : 'Inversión total'}: ${pesos(inv.total)}`
-    fuente(doc, F.SANS, 'bold', 8.5, TINTA); doc.text(tt, W - MX, y + 3, { align: 'right' })
+    fuente(doc, F.SANS, 'bold', T.CUERPO, TINTA); doc.text(tt, W - MX, y + 3, { align: 'right' })
     const colores = [GUINDA, CB.ROSA, CB.DORADO]
     const comparables = inv.rubros.every(r => r.monto >= inv.total * 0.1)
     if (comparables) {
@@ -523,9 +579,9 @@ function paginaCabildo(doc, ctx, f) {
       inv.rubros.forEach((r, i) => {
         const w = util * r.monto / inv.total
         relleno(doc, colores[i % 3]); doc.rect(x, y + 6.5, w, 9 * PT, 'F')
-        fuente(doc, F.SANS, 'bold', 9.5, TINTA); doc.text(pesos(r.monto), x, y + 15)
-        const ln = lineas(doc, r.nombre, Math.max(w - 2, 30), F.SANS, 'normal', 8).slice(0, 2)
-        fuente(doc, F.SANS, 'normal', 8, SUB); nuevoCampo(); ln.forEach((l, k) => texto(doc, l, x, y + 18.6 + k * 3.3))
+        fuente(doc, F.SANS, 'bold', T.CUERPO, TINTA); doc.text(pesos(r.monto), x, y + 15)
+        const ln = lineas(doc, r.nombre, Math.max(w - 2, 30), F.SANS, 'normal', T.TABLA).slice(0, 2)
+        fuente(doc, F.SANS, 'normal', T.TABLA, SUB); nuevoCampo(); ln.forEach((l, k) => texto(doc, l, x, y + 18.6 + k * 3.3))
         x += w + GAP
       })
     } else {
@@ -534,18 +590,18 @@ function paginaCabildo(doc, ctx, f) {
         const x = MX + i * (w + GAP)
         relleno(doc, CB.FONDO); doc.rect(x, y + 5.5, w, 15.5, 'F')
         relleno(doc, colores[i % 3]); doc.rect(x, y + 5.5, 0.7, 15.5, 'F')
-        fuente(doc, F.SERIF, 'normal', 17, GUINDA); doc.text(pesos(r.monto), x + 3.5, y + 12.6)
-        const ln = lineas(doc, r.nombre, w - 6, F.SANS, 'normal', 8).slice(0, 2)
-        fuente(doc, F.SANS, 'normal', 8, SUB); nuevoCampo(); ln.forEach((l, k) => texto(doc, l, x + 3.5, y + 16.3 + k * 3.2))
+        fuente(doc, F.SERIF, 'normal', D.CIFRA_MENOR, GUINDA); doc.text(pesos(r.monto), x + 3.5, y + 12.6)
+        const ln = lineas(doc, r.nombre, w - 6, F.SANS, 'normal', T.TABLA).slice(0, 2)
+        fuente(doc, F.SANS, 'normal', T.TABLA, SUB); nuevoCampo(); ln.forEach((l, k) => texto(doc, l, x + 3.5, y + 16.3 + k * 3.2))
       })
     }
     y += 75 * PT - 1.5
-    // Regidurías: nota al pie del bloque, en cuerpo pequeño.
+    // Regidurías: nota al pie del bloque.
     if (f.regiduria) {
-      const ln = lineas(doc, NOTA_REGIDURIA, AW, F.SANS, 'normal', 5.6)
-      fuente(doc, F.SANS, 'normal', 5.6, SUB)
-      ln.forEach((l, k) => doc.text(l, MX, y - 1.3 + k * 2.3))
-      y += ln.length * 2.3 + 0.9
+      const ln = lineas(doc, NOTA_REGIDURIA, AW, F.SANS, 'normal', T.NOTA)
+      fuente(doc, F.SANS, 'normal', T.NOTA, SUB)
+      ln.forEach((l, k) => doc.text(l, MX, y - 1.1 + k * 2.9))
+      y += ln.length * 2.9 + 0.7
     }
   }
 
@@ -554,11 +610,11 @@ function paginaCabildo(doc, ctx, f) {
   if (cols.length) {
     const GAP = 16 * PT, cw = (AW - GAP * (cols.length - 1)) / cols.length, FH_COL = 78 * PT
     const colores = [GUINDA, CB.ROSA, CB.DORADO]
-    // Las listas se compactan (cuerpo y separación) hasta caber sobre el pie.
+    // Las listas aprietan su separación (no el cuerpo) hasta caber sobre el pie.
     const hayFoto = c => !!c.foto || OPC.borrador
-    const altoCol = (c, k) => (hayFoto(c) ? FH_COL + 2.2 : 0) + 10 + lineas(doc, c.titulo, cw, F.SERIF, 'normal', 14).slice(0, 2).length * 5.2 - 5.2 + (c.compacta
+    const altoCol = (c, k) => (hayFoto(c) ? FH_COL + 2.2 : 0) + 10 + lineas(doc, c.titulo, cw, F.SERIF, 'normal', T.SECCION).slice(0, 2).length * 5.4 - 5.4 + (c.compacta
       ? (c.resumen ? 6.3 : 0) + Math.min(8, c.acciones.length) * 5.6 * k
-      : c.acciones.slice(0, 5).reduce((t, a) => t + ((lineas(doc, sinPunto(a.titulo), cw, F.SANS, 'bold', 8.5 * k).slice(0, 2).length - 1) * 3.5 + 9.6) * k, 0))
+      : c.acciones.slice(0, 5).reduce((t, a) => t + ((lineas(doc, sinPunto(a.titulo), cw, F.SANS, 'bold', T.TABLA).slice(0, 2).length - 1) * 3.5 + 9.6) * k, 0))
     let fe = 1
     while (fe > 0.84 && Math.max(...cols.map(c => altoCol(c, fe))) > PIE - y) fe -= 0.02
     cols.forEach((c, i) => {
@@ -566,36 +622,36 @@ function paginaCabildo(doc, ctx, f) {
       let yy = y
       if (fotoCabildo(doc, ctx, c.foto, x, yy, cw, FH_COL, c.etiquetaFoto || `Fotografía ${i + 2} · ${c.titulo.toLowerCase()}`, f.nombre)) yy += FH_COL + 2.2
       relleno(doc, colores[i % 3]); doc.rect(x, yy, cw, 2 * PT, 'F')
-      const lt = lineas(doc, c.titulo, cw, F.SERIF, 'normal', 14).slice(0, 2)
-      fuente(doc, F.SERIF, 'normal', 14, TINTA); nuevoCampo()
-      lt.forEach((l, k) => texto(doc, l, x, yy + 6.6 + k * 5.2))
-      yy += 6.6 + (lt.length - 1) * 5.2 + 3.4
+      const lt = lineas(doc, c.titulo, cw, F.SERIF, 'normal', T.SECCION).slice(0, 2)
+      fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA); nuevoCampo()
+      lt.forEach((l, k) => texto(doc, l, x, yy + 6.6 + k * 5.4))
+      yy += 6.6 + (lt.length - 1) * 5.4 + 3.4
       if (c.compacta) {
         // Lista compacta: frase de resumen y una línea por acción con su monto.
         if (c.resumen) {
-          const lr = lineas(doc, c.resumen, cw, F.SERIF, 'italic', 9).slice(0, 2)
-          fuente(doc, F.SERIF, 'italic', 9, SUB); nuevoCampo(); lr.forEach((l, k) => texto(doc, l, x, yy + 2.6 + k * 3.7))
+          const lr = lineas(doc, c.resumen, cw, F.SERIF, 'italic', T.CUERPO).slice(0, 2)
+          fuente(doc, F.SERIF, 'italic', T.CUERPO, SUB); nuevoCampo(); lr.forEach((l, k) => texto(doc, l, x, yy + 2.6 + k * 3.7))
           yy += lr.length * 3.7 + 2.6
         }
         c.acciones.slice(0, 8).forEach(a => {
           trazo(doc, CB.LINEA); doc.setLineWidth(0.2); doc.line(x, yy, x + cw, yy)
-          // Sin monto: «sin costo» («sin erogación» en regidurías), en gris y más chico; sin capturar, nada.
+          // Sin monto: «sin erogación», en gris y más chico; sin capturar, nada.
           const conMonto = a.monto > 0, m = conMonto ? pesos(a.monto) : (a.nota || '')
-          fuente(doc, F.SANS, conMonto ? 'bold' : 'normal', conMonto ? 8 : 6.8, conMonto ? TINTA : SUB); const wm = m ? doc.getTextWidth(m) + 2 : 0
+          fuente(doc, F.SANS, conMonto ? 'bold' : 'normal', conMonto ? T.TABLA : T.ROTULO, conMonto ? TINTA : SUB); const wm = m ? doc.getTextWidth(m) + 2 : 0
           if (m) doc.text(m, x + cw, yy + 3.9, { align: 'right' })
           sinMonto(a)
-          ajustar(doc, sinPunto(a.titulo), F.SANS, 'normal', 8, cw - wm, 6.6)
+          ajustar(doc, sinPunto(a.titulo), F.SANS, 'normal', T.TABLA, cw - wm, T.ROTULO)
           doc.setTextColor(TINTA[0], TINTA[1], TINTA[2]); nuevoCampo(); texto(doc, sinPunto(a.titulo), x, yy + 3.9); pend('Acción', a.titulo)
           yy += 5.6 * fe
         })
       } else {
         c.acciones.slice(0, 5).forEach((a, k) => {
           if (k) { trazo(doc, CB.LINEA); doc.setLineWidth(0.2); doc.line(x, yy, x + cw, yy) }
-          const la = lineas(doc, sinPunto(a.titulo), cw, F.SANS, 'bold', 8.5 * fe).slice(0, 2)
-          fuente(doc, F.SANS, 'bold', 8.5 * fe, TINTA); nuevoCampo()
+          const la = lineas(doc, sinPunto(a.titulo), cw, F.SANS, 'bold', T.TABLA).slice(0, 2)
+          fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); nuevoCampo()
           la.forEach((l, j) => texto(doc, l, x, yy + (3.7 + j * 3.5) * fe)); pend('Acción', a.titulo)
           yy += (3.7 + (la.length - 1) * 3.5) * fe
-          fuente(doc, F.SANS, 'normal', 8 * fe, SUB); nuevoCampo(); texto(doc, a.detalle || '', x, yy + 3.6 * fe); pend('Acción', a.detalle); sinMonto(a)
+          fuente(doc, F.SANS, 'normal', T.PIE, SUB); nuevoCampo(); texto(doc, a.detalle || '', x, yy + 3.6 * fe); pend('Acción', a.detalle); sinMonto(a)
           yy += 5.9 * fe
         })
       }
@@ -618,7 +674,7 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   if (foto) {
     const RATIO_PLENO = 3, fh = CW / RATIO_PLENO
     doc.addImage(recortarFoto(foto.el, RATIO_PLENO, 1800, { x: 0.5, y: 0.15 }), 'JPEG', ML, y - 3, CW, fh, 'fotoCabildo', 'FAST')
-    fuente(doc, F.SERIF, 'italic', 8.2, SUB)
+    fuente(doc, F.SERIF, 'italic', T.PIE, SUB)
     doc.text('Integrantes del Honorable Cabildo de Apizaco, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
     y += fh + 7
   }
@@ -626,8 +682,8 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   y = parrafos(doc, ctx, [
     'El Honorable Cabildo es el órgano colegiado de gobierno del municipio. En su seno se deliberan y aprueban las decisiones que orientan la administración municipal, y a través de sus comisiones se da seguimiento a los asuntos de interés público. La Sindicatura, las regidurías y las presidencias de comunidad son, además, el vínculo más cercano entre el Ayuntamiento y la población de cada colonia y comunidad.',
     `Este apartado presenta las principales acciones realizadas por sus integrantes del ${desde} al ${hasta}: el trabajo impulsado desde las comisiones, la gestión y atención en las comunidades, y la aplicación de recursos en obras y apoyos en beneficio de las familias apizaquenses.`,
-  ], y, { seccion: SEC_CABILDO, tam: 9.2, gap: 2.5 })
-  versalitas(doc, 'Integración del Honorable Cabildo', ML, y + 1.5, { tam: 7.5, color: GUINDA, cs: 0.6 })
+  ], y, { seccion: SEC_CABILDO, gap: 2.5 })
+  versalitas(doc, 'Integración del Honorable Cabildo', ML, y + 1.5, { color: GUINDA })
   y += 4.5
   // Cada integrante ocupa una sola página: su folio se conoce de antemano.
   // Quien no tiene página propia aparece con la celda de página vacía.
@@ -635,7 +691,7 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'Sin acciones capturadas: no lleva página propia' }))
   tabla(doc, ctx, SEC_CABILDO, GUINDA, {
     startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisión o comunidad', 'Página']], body: filas,
-    styles: { font: F.SANS, fontSize: 7.5, cellPadding: { top: 0.6, bottom: 0.6, left: 2.5, right: 2.5 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' },
+    styles: { cellPadding: { top: 0.6, bottom: 0.6, left: 2.5, right: 2.5 } },
     columnStyles: { 0: { cellWidth: 40, textColor: SUB }, 1: { cellWidth: 47, fontStyle: 'bold' }, 3: { cellWidth: 14, halign: 'center' } },
   })
   // Si la tabla no cupo en la página, los folios anunciados ya no valen.
@@ -658,16 +714,16 @@ export async function portadaEje(doc, ctx, d, foto, satelites = [], cifras = [])
   const X = 21
   const pie = H - 15, yb = pie - 9, yn = yb - 9, ysep = yn - 15
   const anchoDesc = W - X * 2 - 24
-  const desc = lineas(doc, d.descripcion, anchoDesc, F.SERIF, 'italic', 13.5)
-  const lhd = altoLinea(13.5, 1.3)
+  const desc = lineas(doc, d.descripcion, anchoDesc, F.SERIF, 'italic', T.SECCION)
+  const lhd = altoLinea(T.SECCION, 1.3)
   const yDescFin = ysep - 9
   const yDescIni = yDescFin - (desc.length - 1) * lhd
-  const nom = lineas(doc, d.nombre, W - X * 2 - 12, F.SERIF, 'normal', 36)
-  const lhn = altoLinea(36, 1.02)
+  const nom = lineas(doc, d.nombre, W - X * 2 - 12, F.SERIF, 'normal', D.PORTADILLA)
+  const lhn = altoLinea(D.PORTADILLA, 1.02)
   const yNomFin = yDescIni - (desc.length ? 10 : 2)
   const yNomIni = yNomFin - (nom.length - 1) * lhn
-  const yRegla = yNomIni - altoLinea(36, 0.78) - 5
-  const tamN = d.n.length > 1 ? 100 : 136
+  const yRegla = yNomIni - altoLinea(D.PORTADILLA, 0.78) - 5
+  const tamN = d.n.length > 1 ? D.MARCA : D.NUMERAL
   const yKick = d.n ? yRegla - 5 - tamN * 0.3528 * 0.68 - 6 : yRegla - 6
 
   // 2) Diagrama en el espacio libre entre el encabezado y el numeral: los
@@ -691,15 +747,15 @@ export async function portadaEje(doc, ctx, d, foto, satelites = [], cifras = [])
   marco(doc, DORADO_CLARO, 9, 0.25)
   // Rótulos hacia afuera de la órbita: arriba o abajo de los satélites cercanos
   // al eje vertical, al costado en los demás (sin salirse del marco).
-  const TAM_R = 6, CS_R = 0.32, LH_R = 2.75, ROTULO = [250, 244, 236]
+  const LH_R = 3.1, ROTULO = [250, 244, 236]
   sats.forEach(st => {
     const cos = Math.cos(st.a), sin = Math.sin(st.a)
     const vertical = Math.abs(cos) < 0.34
     const derecha = cos > 0
     const xLado = derecha ? st.x + rS + 3.2 : st.x - rS - 3.2
     const ancho = vertical ? 38 : Math.max(20, Math.min(34, derecha ? W - 13 - xLado : xLado - 13))
-    const ls = lineasVersalitas(doc, st.rotulo, ancho, TAM_R, CS_R).slice(0, 2)
-    const op = { tam: TAM_R, color: ROTULO, cs: CS_R }
+    const ls = lineasVersalitas(doc, st.rotulo, ancho).slice(0, 2)
+    const op = { color: ROTULO }
     ls.forEach((l, k) => {
       if (vertical) {
         const y = sin < 0 ? st.y - rS - 3.4 - (ls.length - 1 - k) * LH_R : st.y + rS + 5.2 + k * LH_R
@@ -713,35 +769,35 @@ export async function portadaEje(doc, ctx, d, foto, satelites = [], cifras = [])
   // 3) Encabezado: escudo, leyenda y logo.
   const eh = 25, ew = eh * RATIO.escudo
   doc.addImage(ctx.imgs.escudoBlanco.data, 'PNG', X, 18, ew, eh, 'escudoBlanco', 'SLOW')
-  versalitas(doc, 'H. Ayuntamiento de Apizaco', X + ew + 5, 26.5, { tam: 6.8, color: DORADO_CLARO, cs: 0.55 })
-  fuente(doc, F.SERIF, 'normal', 14, BLANCO)
+  versalitas(doc, 'H. Ayuntamiento de Apizaco', X + ew + 5, 26.5, { color: DORADO_CLARO })
+  fuente(doc, F.SERIF, 'normal', T.SECCION, BLANCO)
   doc.text('Segundo Informe de Gobierno', X + ew + 5, 33)
-  opacidad(doc, 0.75, () => versalitas(doc, PERIODO_CORTO, X + ew + 5, 38, { tam: 6.5, color: BLANCO, cs: 0.55, estilo: 'normal' }))
+  opacidad(doc, 0.75, () => versalitas(doc, PERIODO_CORTO, X + ew + 5, 38, { color: BLANCO, estilo: 'normal' }))
   const lh = 17
   doc.addImage(ctx.imgs.logoBlanco.data, 'PNG', W - X - lh * RATIO.logo, 20, lh * RATIO.logo, lh, 'logoBlanco', 'FAST')
 
   // 4) Bloque inferior.
   opacidad(doc, 0.7, () => {
-    versalitas(doc, PERIODO_CORTO, X, pie, { tam: 6.3, color: BLANCO, cs: 0.55, estilo: 'normal' })
-    versalitas(doc, d.cod, W - X, pie, { tam: 6.3, color: BLANCO, cs: 0.55, align: 'right', estilo: 'normal' })
+    versalitas(doc, PERIODO_CORTO, X, pie, { color: BLANCO, estilo: 'normal' })
+    versalitas(doc, d.cod, W - X, pie, { color: BLANCO, align: 'right', estilo: 'normal' })
   })
   opacidad(doc, 0.5, () => { relleno(doc, DORADO_CLARO); doc.rect(X, yb + 0.6, W - X * 2, 0.5, 'F') })
   cifras.slice(0, 2).forEach(([v, l], i) => {
     const xx = i ? W / 2 : X
-    fuente(doc, F.LIGHT, 'normal', 30, BLANCO)
-    ajustar(doc, String(v), F.LIGHT, 'normal', 30, W / 2 - X - 6, 16)  // montos largos
+    fuente(doc, F.LIGHT, 'normal', T.PAGINA, BLANCO)
+    ajustar(doc, String(v), F.LIGHT, 'normal', T.PAGINA, W / 2 - X - 6, T.SECCION)  // montos largos
     doc.text(String(v), xx, yn)
-    opacidad(doc, 0.78, () => versalitas(doc, l, xx, yn + 4.6, { tam: 6.2, color: BLANCO, cs: 0.55 }))
+    opacidad(doc, 0.78, () => versalitas(doc, l, xx, yn + 4.6, { color: BLANCO }))
   })
   opacidad(doc, 0.35, () => { trazo(doc, BLANCO); doc.setLineWidth(0.2); doc.line(X, ysep, W - X, ysep) })
 
-  fuente(doc, F.SERIF, 'italic', 13.5, [247, 236, 238])
+  fuente(doc, F.SERIF, 'italic', T.SECCION, [247, 236, 238])
   desc.forEach((l, i) => renglon(doc, l, X, yDescIni + i * lhd, anchoDesc, i < desc.length - 1))
-  fuente(doc, F.SERIF, 'normal', 36, BLANCO)
+  fuente(doc, F.SERIF, 'normal', D.PORTADILLA, BLANCO)
   nom.forEach((l, i) => doc.text(l, X, yNomIni + i * lhn))
   relleno(doc, DORADO); doc.rect(X, yRegla, 34, 1.1, 'F')
   if (d.n) { fuente(doc, F.LIGHT, 'normal', tamN, BLANCO); doc.text(d.n, X - 2, yRegla - 5) }
-  versalitas(doc, d.kick, X, yKick, { tam: 9, color: DORADO_CLARO, cs: 1.3 })
+  versalitas(doc, d.kick, X, yKick, { tam: T.CUERPO, color: DORADO_CLARO, cs: 1.3 })
   return page
 }
 
@@ -789,7 +845,7 @@ function barraSem(doc, x, y, w, h, conteos, numeros = false) {
     relleno(doc, ESTADOS[i].c); doc.rect(xx, y, ww, h, 'F')
     if (xx > x) { relleno(doc, BLANCO); doc.rect(xx - 0.2, y, 0.4, h, 'F') }
     if (numeros && ww > 5) {
-      fuente(doc, F.SANS, 'bold', 8.5, i < 4 ? BLANCO : TINTA)
+      fuente(doc, F.SANS, 'bold', T.TABLA, i < 4 ? BLANCO : TINTA)
       doc.text(String(v), xx + ww / 2, y + h / 2 + 1.1, { align: 'center' })
     }
     xx += ww
@@ -802,15 +858,15 @@ function leyendaSem(doc, x, y, ancho, conteos) {
   visibles.forEach((e, i) => {
     const xx = x + i * cw
     marcaSem(doc, e.k, xx + 1.4, y - 1, 2.8)
-    fuente(doc, F.SANS, 'normal', 8.5, TINTA); doc.text(e.l, xx + 4.6, y)
+    fuente(doc, F.SANS, 'normal', T.TABLA, TINTA); doc.text(e.l, xx + 4.6, y)
     const wl = doc.getTextWidth(e.l)
-    fuente(doc, F.SANS, 'bold', 8.5, TINTA); doc.text(String(e.v), xx + 4.6 + wl + 1.6, y)
+    fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); doc.text(String(e.v), xx + 4.6 + wl + 1.6, y)
   })
 }
 
 const verdeDe = d => {
   const con = d.sem.reduce((s, v) => s + v, 0)
-  return { con, verde: d.sem[0] + d.sem[1], txt: con ? `${Math.round((d.sem[0] + d.sem[1]) / con * 100)}%` : '—' }
+  return { con, verde: d.sem[0] + d.sem[1], txt: con ? `${Math.round((d.sem[0] + d.sem[1]) / con * 100)}${PCT}` : '—' }
 }
 const NOTA_ANEXO = '«En verde» es la suma de óptimo y adecuado entre los indicadores con resultado. «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. El avance promedio es el resultado acumulado entre la meta acumulada.'
 
@@ -818,7 +874,7 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   let y = nuevaPagina(doc, ctx, 'Anexo estadístico')
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'Anexo estadístico', 'Indicadores de desempeño')
-  fuente(doc, F.SANS, 'normal', 9.5, SUB)
+  fuente(doc, F.SANS, 'normal', T.CUERPO, SUB)
   doc.text(`Indicadores del ejercicio ${corteTexto.anio}, con corte al ${corteTexto.largo}. Fuente: SIMA.`, ML, y - 3)
   y += 4
 
@@ -828,46 +884,46 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   y = franjaCifras(doc, y, [
     [num(total), 'Indicadores de desempeño'],
     [`${con} de ${total}`, 'Con resultado al corte'],
-    [con ? `${Math.round(verde / con * 100)}%` : '—', `En verde (${verde} de ${con})`],
+    [con ? `${Math.round(verde / con * 100)}${PCT}` : '—', `En verde (${verde} de ${con})`],
     [`${pmdConAvance} de ${pmdTotal}`, 'Programas del Plan con avance'],
   ])
 
-  fuente(doc, F.SERIF, 'normal', 15, TINTA)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text(`¿Cómo van los ${total} indicadores?`, ML, y)
   barraSem(doc, ML, y + 4, CW, 7, tot, true)
   leyendaSem(doc, ML, y + 17, CW, tot)
   y += 29
 
-  fuente(doc, F.SERIF, 'normal', 15, TINTA)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text('Resultados por eje', ML, y)
   y += 6.5
   const xb = ML + 84, wb = 40, x1 = ML + 147, x2 = ML + 162, x3 = W - ML
-  versalitas(doc, 'Eje', ML, y, { tam: 6.5, cs: 0.5 })
-  versalitas(doc, 'Semáforo', xb, y, { tam: 6.5, cs: 0.5 })
-  versalitas(doc, 'Con resultado', x1, y, { tam: 6.5, cs: 0.5, align: 'right' })
-  versalitas(doc, 'En verde', x2, y, { tam: 6.5, cs: 0.5, align: 'right' })
-  versalitas(doc, 'Avance', x3, y, { tam: 6.5, cs: 0.5, align: 'right' })
+  versalitas(doc, 'Eje', ML, y)
+  versalitas(doc, 'Semáforo', xb, y)
+  versalitas(doc, 'Con resultado', x1, y, { align: 'right' })
+  versalitas(doc, 'En verde', x2, y, { align: 'right' })
+  versalitas(doc, 'Avance', x3, y, { align: 'right' })
   trazo(doc, TINTA); doc.setLineWidth(0.4); doc.line(ML, y + 2, W - ML, y + 2)
   y += 2
   const filaH = 10.6
   ds.forEach(d => {
     const col = hexARgb(d.color), v = verdeDe(d)
     relleno(doc, col); doc.rect(ML, y + 3, 9, 4.6, 'F')
-    versalitas(doc, d.cod, ML + 4.5, y + 6.2, { tam: 6, color: BLANCO, cs: 0.2, align: 'center' })
-    const nl = lineas(doc, d.nombre, 70, F.SANS, 'normal', 8.5).slice(0, 2)
-    fuente(doc, F.SANS, 'normal', 8.5, TINTA)
+    versalitas(doc, d.cod, ML + 4.5, y + 6.2, { color: BLANCO, align: 'center' })
+    const nl = lineas(doc, d.nombre, 70, F.SANS, 'normal', T.TABLA).slice(0, 2)
+    fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
     nl.forEach((l, i) => doc.text(l, ML + 12, y + (nl.length > 1 ? 4.6 : 6.4) + i * 3.6))
     barraSem(doc, xb, y + 3.4, wb, 3.8, conteosDe(d))
-    fuente(doc, F.SANS, 'normal', 8.5, TINTA)
+    fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
     doc.text(`${v.con} de ${d.total}`, x1, y + 6.4, { align: 'right' })
-    fuente(doc, F.SANS, 'bold', 8.5, TINTA)
+    fuente(doc, F.SANS, 'bold', T.TABLA, TINTA)
     doc.text(v.txt, x2, y + 6.4, { align: 'right' })
     doc.text(pct(d.pct), x3, y + 6.4, { align: 'right' })
     y += filaH
     trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(ML, y, W - ML, y)
   })
   y += 5
-  fuente(doc, F.SANS, 'normal', 7.5, SUB)
+  fuente(doc, F.SANS, 'normal', T.NOTA, SUB)
   doc.text(doc.splitTextToSize(NOTA_ANEXO, CW), ML, y)
   return page
 }
@@ -875,7 +931,7 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
 // Tablas del semáforo: la marca va por forma y color, el rótulo en tinta.
 const celdaSem = {
   didParseCell: (data, col) => {
-    if (data.section === 'body' && data.column.index === col) { data.cell.styles.fontSize = 7; data.cell.styles.textColor = TINTA }
+    if (data.section === 'body' && data.column.index === col) { data.cell.styles.fontSize = T.ROTULO; data.cell.styles.textColor = TINTA }
   },
   didDrawCell: (doc, data, col, claves) => {
     if (data.section === 'body' && data.column.index === col) marcaSem(doc, claves[data.row.index], data.cell.x + 3, data.cell.y + data.cell.height / 2, 2.4)
@@ -883,11 +939,38 @@ const celdaSem = {
 }
 const rotuloSem = k => ESTADOS.find(e => e.k === (k ?? null))?.l || 'Sin dato'
 
+// Ocupación mínima de una página interior (fracción del alto útil).
+const OCUPA_MIN = 0.4
+const ocupacion = y => (y - 22) / (PIE - 22)
+
+// El anexo de un eje se arma con la densidad de tabla que no deja una última
+// página casi vacía: primero la normal; si la cola queda por debajo del
+// mínimo, tablas más apretadas (para ahorrar la página) o más holgadas (para
+// llenarla). Se dibuja, se mide y se descarta hasta dar con la mejor.
 export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
+  const antes = doc.getNumberOfPages()
+  const borra = () => { while (doc.getNumberOfPages() > antes) doc.deletePage(doc.getNumberOfPages()) }
+  const intenta = aire => { const yFin = dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire); return { aire, pags: doc.getNumberOfPages() - antes, cola: ocupacion(yFin) } }
+  const sirve = r => r.pags === 1 || r.cola >= OCUPA_MIN
+  let r = intenta(1.7)
+  if (sirve(r)) return
+  const pruebas = [r]
+  for (const aire of [1.4, 1.1, 2.1, 2.5, 2.9]) {
+    borra(); r = intenta(aire); pruebas.push(r)
+    if (sirve(r)) return
+  }
+  // Ninguna cumple: la de menos páginas y, entre ellas, la cola más llena.
+  const mejor = pruebas.sort((x, y) => x.pags - y.pags || y.cola - x.cola)[0]
+  if (mejor.aire !== r.aire) { borra(); intenta(mejor.aire) }
+}
+
+// `aire`: relleno vertical de las celdas (mm). Devuelve la Y donde termina.
+function dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire) {
   const col = hexARgb(d.color)
   const seccion = `Anexo · ${d.corto}`
   let y = nuevaPagina(doc, ctx, seccion, col)
-  y = apertura(doc, y + 4, `Anexo estadístico · ${d.kick}`, d.nombre, col, 24)
+  ;(ctx.pagAnexo ||= {})[d.cod] = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, `Anexo estadístico · ${d.kick}`, d.nombre, col)
   const v = verdeDe(d)
   y = franjaCifras(doc, y, [
     [num(d.total), 'Indicadores'],
@@ -896,7 +979,7 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
     [pct(d.pct), 'Avance promedio'],
   ], col)
 
-  versalitas(doc, 'Semáforo', ML, y, { tam: 7, color: col, cs: 0.55 })
+  versalitas(doc, 'Semáforo', ML, y, { color: col })
   barraSem(doc, ML, y + 3, CW, 6.5, conteosDe(d), true)
   leyendaSem(doc, ML, y + 15, CW, conteosDe(d))
   y += 26
@@ -914,14 +997,14 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
   const areas = [...porArea.entries()].map(([a, r]) => ({ a, v: r.meta > 0 ? r.res / r.meta : null }))
     .sort((p, q) => (q.v ?? -1) - (p.v ?? -1))
   if (areas.length) {
-    versalitas(doc, 'Avance promedio por área', ML, y, { tam: 7, color: col, cs: 0.55 })
+    versalitas(doc, 'Avance promedio por área', ML, y, { color: col })
     const bx0 = ML + 62, bx1 = W - ML - 20, bmax = 1.5
     const bv = val => bx0 + Math.min(val, bmax) / bmax * (bx1 - bx0)
-    fuente(doc, F.SANS, 'normal', 6.5, SUB); doc.text('100%', bv(1), y, { align: 'center' })
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`100${PCT}`, bv(1), y, { align: 'center' })
     y += 3
     const y0 = y
     areas.forEach(r => {
-      fuente(doc, F.SANS, 'normal', 8, TINTA)
+      fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
       const t = doc.splitTextToSize(r.a || '—', 58)
       doc.text(t[0] + (t.length > 1 ? '…' : ''), ML, y + 3.6)
       relleno(doc, [240, 234, 233]); doc.rect(bx0, y + 1, bx1 - bx0, 3.6, 'F')
@@ -929,7 +1012,7 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
         relleno(doc, col); doc.rect(bx0, y + 1, Math.max(0.4, bv(r.v) - bx0), 3.6, 'F')
         if (r.v > bmax) { relleno(doc, BLANCO); [3.2, 1.8].forEach(k => doc.rect(bx1 - k, y + 0.6, 0.6, 4.4, 'F')) }
       }
-      fuente(doc, F.SANS, 'bold', 8, r.v == null ? SUB : TINTA)
+      fuente(doc, F.SANS, 'bold', T.TABLA, r.v == null ? SUB : TINTA)
       doc.text(r.v == null ? 'sin meta o dato' : pct(r.v), bx1 + 1.8, y + 3.8)
       y += 6.6
     })
@@ -939,9 +1022,9 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
   }
 
   if (y + 40 > PIE) y = nuevaPagina(doc, ctx, seccion, col)
-  fuente(doc, F.SERIF, 'normal', 15, TINTA)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text('Indicadores, metas y resultados', ML, y)
-  const estilos = { font: F.SANS, fontSize: 7.3, cellPadding: { top: 1.7, bottom: 1.7, left: 1.8, right: 1.8 }, textColor: TINTA, lineColor: LINEA, lineWidth: { bottom: 0.15 }, valign: 'middle', overflow: 'linebreak' }
+  const estilos = { cellPadding: { top: aire, bottom: aire, left: 1.8, right: 1.8 } }
   const semInd = indicadores.map(i => i.semaforo ?? null)
   tabla(doc, ctx, seccion, col, {
     startY: y + 3.5,
@@ -949,9 +1032,9 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
     body: indicadores.map(i => [i.clave || '—', i.indicador || '—', i.area || '—', numDec(i.meta_evaluable), numDec(i.resultado), pct(i.pct_cumplimiento), rotuloSem(i.semaforo)]),
     styles: estilos,
     columnStyles: {
-      0: { cellWidth: 23, textColor: SUB, fontSize: 6.5 }, 1: { cellWidth: 'auto' }, 2: { cellWidth: 27, textColor: SUB },
+      0: { cellWidth: 24, textColor: SUB, fontSize: T.ROTULO }, 1: { cellWidth: 'auto' }, 2: { cellWidth: 27, textColor: SUB },
       3: { cellWidth: 14, halign: 'right' }, 4: { cellWidth: 16, halign: 'right' }, 5: { cellWidth: 15, halign: 'right', fontStyle: 'bold' },
-      6: { cellWidth: 21, cellPadding: { left: 6, right: 1.5, top: 1.7, bottom: 1.7 } },
+      6: { cellWidth: 21, cellPadding: { left: 6, right: 1.5, top: aire, bottom: aire } },
     },
     didParseCell: data => {
       celdaSem.didParseCell(data, 6)
@@ -963,7 +1046,7 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
   if (pmdList?.length) {
     let yy = doc.lastAutoTable.finalY + 11
     if (yy + 30 > PIE) yy = nuevaPagina(doc, ctx, seccion, col) + 4
-    fuente(doc, F.SERIF, 'normal', 15, TINTA)
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     doc.text('Programas del Plan Municipal de Desarrollo', ML, yy)
     const semPmd = pmdList.map(p => {
       const val = p.pct_promedio
@@ -973,16 +1056,74 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
       startY: yy + 3.5,
       head: [['#', 'Programa', 'Indicadores', 'Con resultado', 'Avance', 'Semáforo']],
       body: pmdList.map((p, i) => [i + 1, p.programa_nombre || '—', p.total_indicadores || 0, p.indicadores_con_avance || 0, pctPMD(p.pct_promedio), rotuloSem(semPmd[i])]),
-      styles: { ...estilos, fontSize: 7.8 },
+      styles: estilos,
       columnStyles: {
         0: { cellWidth: 8, halign: 'center', textColor: SUB }, 1: { cellWidth: 'auto' },
         2: { cellWidth: 19, halign: 'center' }, 3: { cellWidth: 22, halign: 'center' }, 4: { cellWidth: 17, halign: 'right', fontStyle: 'bold' },
-        5: { cellWidth: 21, cellPadding: { left: 6, right: 1.5, top: 1.7, bottom: 1.7 } },
+        5: { cellWidth: 21, cellPadding: { left: 6, right: 1.5, top: aire, bottom: aire } },
       },
       didParseCell: data => celdaSem.didParseCell(data, 5),
       didDrawCell: data => celdaSem.didDrawCell(doc, data, 5, semPmd),
     })
   }
+  return doc.lastAutoTable.finalY
+}
+
+// ── Eje sin logros capturados ────────────────────────────────────────────────
+// Sección breve, con su entrada en el Contenido: los indicadores del eje, su
+// avance por área y la meta programada del año siguiente. El detalle de cada
+// indicador sigue en el anexo estadístico.
+export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}) {
+  const col = hexARgb(d.color), seccion = `${d.corto} · Indicadores`
+  let y = nuevaPagina(doc, ctx, seccion, col)
+  const page = doc.getNumberOfPages()
+  if (ctx.pagEje) ctx.pagEje[d.cod] = page
+  y = apertura(doc, y + 4, d.kick, d.nombre, col) - 3
+  if (d.descripcion) {
+    const lh = altoLinea(T.LOGRO, 1.3)
+    fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
+    lineas(doc, d.descripcion, CW, F.SERIF, 'italic', T.LOGRO).forEach(l => { doc.text(l, ML, y + lh * 0.75); y += lh })
+    y += 6
+  }
+  const v = verdeDe(d)
+  versalitas(doc, 'Indicadores del periodo', ML, y, { color: col })
+  y = franjaCifras(doc, y + 3, [
+    [num(d.total), 'Indicadores'], [`${v.con} de ${d.total}`, 'Con resultado al corte'],
+    [v.txt, `En verde (${v.verde} de ${v.con})`], [pct(d.pct), 'Avance promedio'],
+  ], col)
+  const porArea = new Map()
+  indicadores.forEach(i => {
+    const r = porArea.get(i.area) || { n: 0, con: 0, res: 0, meta: 0 }
+    r.n++
+    if (i.pct_cumplimiento != null) { r.con++; r.res += i.resultado; r.meta += i.meta_evaluable }
+    porArea.set(i.area, r)
+  })
+  tabla(doc, ctx, seccion, col, {
+    startY: y, head: [['Área', 'Indicadores', 'Con resultado', 'Avance promedio']],
+    body: [...porArea.entries()].map(([a, r]) => [a || '—', r.n, r.con, r.meta > 0 ? pct(r.res / r.meta) : '—']),
+    columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 30, halign: 'center' }, 2: { cellWidth: 34, halign: 'center' }, 3: { cellWidth: 38, halign: 'right', fontStyle: 'bold' } },
+  })
+  y = doc.lastAutoTable.finalY + 12
+  // Meta programada del año siguiente (la misma de «La agenda del tercer año»).
+  const ms = (AGENDA_EJES[d.cod]?.metas || []).filter(([clave]) => metas[clave] > 0).slice(0, 3)
+  if (ms.length) {
+    versalitas(doc, `Metas programadas · MIR ${AGENDA_ANIO}`, ML, y, { color: col })
+    y += 3
+    const cw = CW / ms.length
+    trazo(doc, TINTA); doc.setLineWidth(0.6); doc.line(ML, y, W - ML, y)
+    ms.forEach(([clave, rotulo], i) => {
+      const x = ML + i * cw + (i ? 4 : 0)
+      if (i) { trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(ML + i * cw, y + 3, ML + i * cw, y + 19) }
+      fuente(doc, F.LIGHT, 'normal', D.CIFRA, col); doc.text(cifraAgenda(metas[clave]), x, y + 11.5)
+      lineasVersalitas(doc, rotulo, cw - 7).slice(0, 3).forEach((t, k) => versalitas(doc, t, x, y + 16 + k * 3.1))
+    })
+    y += 30
+  }
+  fuente(doc, F.SERIF, 'italic', T.PIE, col)
+  const t = 'El detalle de cada indicador está en el anexo estadístico'
+  doc.text(t, ML, y)
+  ctx.refs?.push({ pag: page, x: ML + doc.getTextWidth(t), y, col, tipo: 'anexo', a: d.cod })
+  return page
 }
 
 // ── Logros del eje ───────────────────────────────────────────────────────────
@@ -993,11 +1134,13 @@ export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
 const fechaLarga = f => f ? new Date(`${f}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 const sinPunto = t => String(t || '').trim().replace(/\.$/, '')
 
-// Reduce el cuerpo hasta que el texto quepa en `ancho`. Deja la fuente puesta.
-function ajustar(doc, txt, fam, estilo, tam, ancho, min = 9) {
-  let t = tam
-  doc.setFont(fam, estilo); doc.setFontSize(t)
-  while (t > min && doc.getTextWidth(String(txt)) > ancho) { t -= 0.5; doc.setFontSize(t) }
+// Reduce el cuerpo, de escalón en escalón de la escala, hasta que el texto
+// quepa en `ancho` (o hasta `min`). Deja la fuente puesta.
+function ajustar(doc, txt, fam, estilo, tam, ancho, min = T.CUERPO) {
+  const pasos = escalones(tam, min)
+  let t = pasos[0] ?? tam
+  doc.setFont(fam, estilo)
+  for (const paso of pasos) { t = paso; doc.setFontSize(t); if (doc.getTextWidth(String(txt)) <= ancho) break }
   return t
 }
 
@@ -1023,7 +1166,7 @@ const aHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('')
 // Línea de metadatos, igual en todas las fichas: área · periodo o fecha · lugar.
 const esAcumulado = a => String(a.fecha || '').slice(0, 10) === PERIODO_FIN
 const metaAccion = a => [a.area, esAcumulado(a) ? PERIODO_CORTO : fechaLarga(a.fecha), a.lugar].filter(Boolean).join('  ·  ')
-const lineasMeta = (doc, a, ancho, tam = 7.5) => lineas(doc, metaAccion(a), ancho, F.SANS, 'normal', tam)
+const lineasMeta = (doc, a, ancho, tam = T.PIE) => lineas(doc, metaAccion(a), ancho, F.SANS, 'normal', tam)
 
 // Referencia cruzada a otro eje que trata el mismo tema. El número de página
 // se escribe al final (resolverReferencias), cuando ya se conoce.
@@ -1031,7 +1174,7 @@ const refDe = a => (a.eje_referencia_codigo && OPC.refEjes[a.eje_referencia_codi
 function ponerRef(doc, ctx, a, x, y, col) {
   const t = refDe(a)
   if (!t) return
-  fuente(doc, F.SERIF, 'italic', 8.5, col)
+  fuente(doc, F.SERIF, 'italic', T.PIE, col)
   doc.text(t, x, y)
   ctx.refs?.push({ pag: doc.getNumberOfPages(), x: x + doc.getTextWidth(t), y, col, tipo: 'eje', de: a.eje_codigo, a: a.eje_referencia_codigo })
 }
@@ -1044,17 +1187,23 @@ function anotarLogro(doc, ctx, a) {
 export function resolverReferencias(doc, ctx) {
   const ultima = doc.getNumberOfPages()
   ;(ctx.refs || []).forEach(r => {
-    const p = r.tipo === 'agenda' ? ctx.pagAgenda
+    const p = r.tipo === 'agenda' ? ctx.pagAgenda : r.tipo === 'anexo' ? ctx.pagAnexo?.[r.a]
       : (ctx.logros.find(l => l.eje === r.a && l.ref === r.de)?.pag ?? ctx.pagEje?.[r.a])
     if (!p) return
     doc.setPage(r.pag)
-    fuente(doc, F.SERIF, 'italic', r.tam || 8.5, r.col)
+    fuente(doc, F.SERIF, 'italic', T.PIE, r.col)
     doc.text(`, p. ${p}`, r.x, r.y)
   })
   doc.setPage(ultima)
 }
-// Pie de foto; en la versión final un pie con texto de plantilla se omite.
-const pieDe = a => (a.pie_foto && /\[/.test(a.pie_foto) && !OPC.borrador) ? '' : (a.pie_foto || [a.area, fechaCorta(a.fecha)].filter(Boolean).join(' · '))
+// Pie de foto: siempre presente y siempre con el área y la fecha (el periodo,
+// si el logro es un acumulado). Delante va el pie capturado; en la versión
+// final, un pie con texto de plantilla se omite y queda solo el dato.
+const datoPie = a => [a.area, esAcumulado(a) ? PERIODO_CORTO : fechaCorta(a.fecha)].filter(Boolean).join(' · ')
+const pieDe = a => {
+  const cap = (a.pie_foto && /\[/.test(a.pie_foto) && !OPC.borrador) ? '' : sinPunto(a.pie_foto)
+  return [cap && `${cap}.`, datoPie(a) + (fuenteDe(a) ? '.' : ''), fuenteDe(a)].filter(Boolean).join(' ')
+}
 
 // Bloques narrativos del eje, en su orden editorial (catálogo informe_bloques).
 // Dentro del bloque: área → orden manual → fecha. Las áreas van en el orden
@@ -1087,7 +1236,7 @@ export function bloquesDe(acciones, catalogo = []) {
 
 // Altos de los textos de enlace: frase puente del bloque, rótulo «En breve» y
 // frase de cierre del eje (mm).
-const LH_PUENTE = 4.6, ALTO_BREVE = 6, LH_CIERRE = 5.2
+const LH_PUENTE = 4.8, ALTO_BREVE = 6, LH_CIERRE = 5.2
 
 // Máximo de fotos que el Informe publica por acción: con dos se ven grandes.
 export const FOTOS_INFORME = 2
@@ -1097,22 +1246,31 @@ const diagramaDe = a => diagramaValido(a.diagrama) ? a.diagrama : null
 
 // Renglones de cifras (valor grande + etiqueta) repartidos en `ancho`. Una
 // sola cifra ocupa todo el ancho.
-function dibujarCifras(doc, cifras, x, y, ancho, col, tam = 18) {
+function dibujarCifras(doc, cifras, x, y, ancho, col, tam = D.CIFRA_MENOR) {
   const cw = ancho / (cifras.length === 1 ? 1 : Math.max(2, cifras.length))
   cifras.forEach((c, i) => {
     const xx = x + i * cw
     ajustar(doc, c.v, F.LIGHT, 'normal', tam, Math.min(cw, ancho / 2) - 4)
     doc.setTextColor(col[0], col[1], col[2]); nuevoCampo(); texto(doc, c.v, xx, y + 8)
-    lineasVersalitas(doc, c.l, cw - 4, 5.8, 0.6).slice(0, 3)
-      .forEach((t, k) => versalitas(doc, t, xx, y + 12 + k * 2.7, { tam: 5.8, cs: 0.6 }))
+    lineasVersalitas(doc, c.l, cw - 4).slice(0, 3)
+      .forEach((t, k) => versalitas(doc, t, xx, y + 12.2 + k * 3.1))
   })
 }
-const ALTO_CIFRAS = 20.5  // hasta tres renglones de rótulo
+const ALTO_CIFRAS = 21.5  // hasta tres renglones de rótulo
 
 // Medidas de maquetación (mm). Ninguna foto se publica con menos de 120 pt de alto.
 const PT = 25.4 / 72
 const FOTO_MIN = 120 * PT, SEP_LOGROS = 22 * PT, HUECO = 2.5
 const acotar = (v, min, max) => Math.max(min, Math.min(max, v))
+// Toda fotografía se publica en 3:2 o en 4:3, con recorte centrado. Altos que
+// puede tomar una foto de ancho `w` (de menor a mayor) sin bajar de 120 pt.
+const RATIOS_FOTO = [3 / 2, 4 / 3]
+const altosFoto = w => { const hs = RATIOS_FOTO.map(r => w / r).filter(h => h >= FOTO_MIN - 0.05); return hs.length ? hs : [w / RATIOS_FOTO[RATIOS_FOTO.length - 1]] }
+// El mayor de esos altos que no pasa de `tope` (o el menor, si ninguno cabe).
+const altoFoto = (w, tope) => altosFoto(w).filter(h => h <= tope + 0.05).pop() ?? altosFoto(w)[0]
+// Ancho de una infografía: 295 pt, para que sus textos queden en los tamaños
+// de la escala (su lienzo mide 295 unidades).
+const ANCHO_INFOGRAFIA = 295 * PT
 
 // ── Registro de la maquetación (modo ?debugLayout=1 y revisión automática) ───
 function registrar(doc, ctx, a, tipo, x, y, w, h) {
@@ -1127,6 +1285,18 @@ function cierraPagina(doc, ctx, y, ultima = false) {
   if (OPC.debug && libre > 1) opacidad(doc, 0.18, () => { relleno(doc, [30, 90, 220]); doc.rect(ML, y, CW, libre, 'F') })
 }
 
+// Interlínea del pie de foto (mm).
+const LH_PIE = 3.3
+
+// Resolución efectiva de una foto ya colocada: píxeles del original que caen
+// en su recorte entre el ancho impreso. Se anota para listar las de menos de
+// 120 ppp, que conviene sustituir.
+function anotarResolucion(doc, ctx, id, bmp, ratio, anchoMm, titulo, documento = false) {
+  if (!ctx.lay || !bmp?.width) return
+  const px = Math.min(bmp.width, bmp.height * ratio)
+  ;(ctx.lay.fotos ||= []).push({ pag: doc.getNumberOfPages(), id, titulo, ppp: Math.round(px / (anchoMm / 25.4)), px: `${bmp.width}×${bmp.height}`, documento })
+}
+
 // Coloca una foto: recorte centrado que llena la caja; las capturas y los
 // documentos van completos, sobre fondo blanco con borde fino.
 function ponerFoto(doc, ctx, a, f, x, y, w, h) {
@@ -1136,16 +1306,18 @@ function ponerFoto(doc, ctx, a, f, x, y, w, h) {
     let iw = w - 1.4, ih = iw / r
     if (ih > h - 1.4) { ih = h - 1.4; iw = ih * r }
     doc.addImage(fotoPDF(f.bmp, r, iw), 'JPEG', x + (w - iw) / 2, y + (h - ih) / 2, iw, ih, undefined, 'FAST')
+    anotarResolucion(doc, ctx, a.id, f.bmp, r, iw, sinPunto(a.accion), true)
   } else {
     doc.addImage(fotoPDF(f.bmp, w / h, w), 'JPEG', x, y, w, h, undefined, 'FAST')
+    anotarResolucion(doc, ctx, a.id, f.bmp, w / h, w, sinPunto(a.accion))
   }
   registrar(doc, ctx, a, 'foto', x, y, w, h)
 }
 
 function pieFoto(doc, lineasPie, x, y) {
-  fuente(doc, F.SERIF, 'italic', 8.5, SUB)
+  fuente(doc, F.SERIF, 'italic', T.PIE, SUB)
   nuevoCampo()
-  lineasPie.forEach((l, i) => texto(doc, l, x, y + i * 3.6))
+  lineasPie.forEach((l, i) => texto(doc, l, x, y + i * LH_PIE))
 }
 
 // Plan del bloque destacado de un logro: mide el texto y decide dónde y con
@@ -1157,70 +1329,75 @@ function pieFoto(doc, lineasPie, x, y) {
 //   apiladas a todo el ancho de la columna, hasta la base de la tarjeta; si no
 //   hay lugar, en una franja a ancho completo debajo.
 //   Sin infografía: fotos apiladas en una columna o lado a lado.
-const FRANJA_MAX = 200 * PT
-// `holgado`: las fotos pueden crecer hasta quedar cuadradas. Solo se usa en
-// páginas que llevan un único logro y aún dejarían un hueco grande al pie.
-function planBloque(doc, a, fotos, objetivo = 0, holgado = false) {
+function planBloque(doc, a, fotos, objetivo = 0) {
   const cifras = cifrasDe(a), dg = diagramaDe(a), n = fotos.length
-  const lhT = altoLinea(11.5, 1.2), lhM = altoLinea(7.5, 1.35)
+  const lhT = altoLinea(T.LOGRO, 1.2), lhM = altoLinea(T.PIE, 1.35)
   const altoCifras = cifras.length ? ALTO_CIFRAS + 2 : 0
   if (dg) {
-    const dw = 104, dh = dw / DIAGRAMA_RATIO, cw = CW - dw - 6, lhC = altoLinea(8.8, 1.4)
-    const tTit = lineas(doc, sinPunto(a.accion), CW, F.SANS, 'bold', 11.5)
-    const tDesc = lineas(doc, a.descripcion, cw, F.SANS, 'normal', 8.8)
-    const tPie = lineas(doc, pieDe(a), dw, F.SERIF, 'italic', 8.5).slice(0, 1)
+    const dw = ANCHO_INFOGRAFIA, dh = dw / DIAGRAMA_RATIO, cw = CW - dw - 6, lhC = altoLinea(T.CUERPO, 1.4)
+    const tTit = lineas(doc, sinPunto(a.accion), CW, F.SANS, 'bold', T.LOGRO)
+    const tDesc = lineas(doc, a.descripcion, cw, F.SANS, 'normal', T.CUERPO)
+    const tPie = lineas(doc, pieDe(a), dw, F.SERIF, 'italic', T.PIE).slice(0, 2)
     const tMeta = lineasMeta(doc, a, cw), nRef = refDe(a) ? 1 : 0
     const altoTit = tTit.length * lhT + 1.5
     const altoTxt = (tMeta.length + nRef) * lhM + 2 + tDesc.length * lhC + altoCifras
-    const altoDg = dh + (tPie.length ? 5 : 1)
+    const altoDg = dh + (tPie.length ? 1.7 + tPie.length * LH_PIE : 1)
     const libre = dh - altoTxt - 3.5
     let enCol = 0, hCol = 0, franja = 0
+    // Franja bajo la tarjeta: las fotos conservan su proporción y cambian de
+    // tamaño con su ancho, del más compacto (120 pt de alto) al ancho completo.
+    const fwLleno = (CW - 8 * PT * (n - 1)) / Math.max(n, 1)
+    const franjas = [FOTO_MIN * RATIOS_FOTO[0], 72, 80, fwLleno].filter(w => w <= fwLleno + 0.05)
+      .flatMap(w => altosFoto(w).map(h => ({ w, h }))).sort((x, y) => x.h - y.h || x.w - y.w)
+    const franjaPara = tope => franjas.filter(f => f.h <= tope + 0.05).pop() ?? franjas[0]
+    let fwFranja = fwLleno
     if (n === 1) {
       // Una foto siempre va en la columna; si el texto es largo, baja con él.
-      enCol = 1; hCol = acotar(libre, FOTO_MIN, cw / 1.15)
+      enCol = 1; hCol = altoFoto(cw, libre)
     } else if (n > 1) {
-      if (libre >= n * FOTO_MIN + HUECO * (n - 1)) { enCol = n; hCol = Math.min((libre - HUECO * (n - 1)) / n, cw / 1.15) }
-      else franja = FOTO_MIN
+      if (libre >= n * altosFoto(cw)[0] + HUECO * (n - 1)) { enCol = n; hCol = altoFoto(cw, (libre - HUECO * (n - 1)) / n) }
+      else franja = franjas[0].h
     }
     const altoCol = altoTxt + (enCol ? 3.5 + enCol * hCol + HUECO * (enCol - 1) : 0)
     const cuerpo = Math.max(altoDg, altoCol)
     const base = altoTit + cuerpo
-    const topeFranja = holgado ? Math.max(FRANJA_MAX, (CW - 8 * PT * (n - 1)) / n) : FRANJA_MAX
-    if (franja) franja = acotar(objetivo - base - 3, FOTO_MIN, topeFranja)
+    if (franja) { const f = franjaPara(objetivo - base - 3); franja = f.h; fwFranja = f.w }
     return {
-      con: 'tarjeta', tTit, tDesc, tPie, tMeta, lhT, lhM, lhC, cifras, dw, dh, cw, altoTit, altoTxt, cuerpo, enCol, hCol, franja,
-      alto: base + (franja ? franja + 3 : 0), altoMax: base + (franja ? FRANJA_MAX + 3 : 0),
+      con: 'tarjeta', tTit, tDesc, tPie, tMeta, lhT, lhM, lhC, cifras, dw, dh, cw, altoTit, altoTxt, cuerpo, enCol, hCol, franja, fwFranja,
+      alto: base + (franja ? franja + 3 : 0), altoMax: base + (franja ? franjas[franjas.length - 1].h + 3 : 0),
     }
   }
 
-  const lhD = altoLinea(9, 1.42)
+  const lhD = altoLinea(T.CUERPO, 1.42)
   const medir = (pw, apiladas) => {
     const tw = CW - pw - 7
-    const tTit = lineas(doc, sinPunto(a.accion), tw, F.SANS, 'bold', 11.5)
-    const tDesc = lineas(doc, a.descripcion, tw, F.SANS, 'normal', 9)
-    const tPie = lineas(doc, pieDe(a), pw, F.SERIF, 'italic', 8.5).slice(0, 3)
+    const tTit = lineas(doc, sinPunto(a.accion), tw, F.SANS, 'bold', T.LOGRO)
+    const tDesc = lineas(doc, a.descripcion, tw, F.SANS, 'normal', T.CUERPO)
+    const tPie = lineas(doc, pieDe(a), pw, F.SERIF, 'italic', T.PIE).slice(0, 3)
     const tMeta = lineasMeta(doc, a, tw), nRef = refDe(a) ? 1 : 0
     const altoTxt = tTit.length * lhT + 0.5 + (tMeta.length + nRef) * lhM + 2.5 + tDesc.length * lhD + altoCifras
-    const altoPie = tPie.length ? 2 + tPie.length * 3.6 : 0
+    const altoPie = tPie.length ? 2 + tPie.length * LH_PIE : 0
     const fw = apiladas ? pw : (pw - HUECO * (n - 1)) / n
     const filas = apiladas ? n : 1, huecos = HUECO * (filas - 1)
     const altoCon = h => Math.max(filas * h + huecos + altoPie, altoTxt)
-    const hMax = Math.max(FOTO_MIN, fw / (holgado ? 1 : 1.2))
-    return { pw, tw, fw, filas, huecos, apiladas, tTit, tDesc, tPie, tMeta, altoTxt, altoPie, altoMin: altoCon(FOTO_MIN), altoMax: altoCon(hMax), hMax }
+    // Una forma por cada proporción admitida de la foto.
+    return altosFoto(fw).map(fh => ({ pw, tw, fw, fh, filas, huecos, apiladas, tTit, tDesc, tPie, tMeta, altoTxt, altoPie, alto: altoCon(fh) }))
   }
-  const formas = (n === 1 ? [[(CW - 7) / 2, true]] : [[CW * 0.44, true], [CW * 0.6, false]]).map(([pw, ap]) => medir(pw, ap))
-  // La forma que más se acerca al objetivo sin pasarse; si ninguna cabe, la más baja.
-  const caben = formas.filter(f => f.altoMin <= objetivo)
+  // La foto conserva su proporción (3:2 o 4:3) y cambia de tamaño con el ancho
+  // de su columna: varios anchos por disposición, del más compacto al mayor.
+  const anchos = n === 1 ? [[64, true], [76, true], [(CW - 7) / 2, true], [100, true], [112, true]]
+    : [[64, true], [72, true], [CW * 0.44, true], [90, true], [CW * 0.65, false], [CW * 0.72, false]]
+  const formas = anchos.flatMap(([pw, ap]) => medir(pw, ap))
+  // La forma que más se acerca al objetivo sin pasarse; si ninguna cabe, la
+  // más baja. Entre dos del mismo alto, la de foto más ancha.
+  const caben = formas.filter(f => f.alto <= objetivo + 0.05)
   const f = caben.length
-    ? caben.sort((x, y) => Math.min(objetivo, y.altoMax) - Math.min(objetivo, x.altoMax) || x.altoMin - y.altoMin)[0]
-    : formas.sort((x, y) => x.altoMin - y.altoMin)[0]
-  // La foto crece hasta igualar el texto o el objetivo, sin dejar de ser apaisada.
-  const meta = Math.max(f.altoTxt, Math.min(objetivo, f.altoMax))
-  const fh = acotar((meta - f.altoPie - f.huecos) / f.filas, FOTO_MIN, f.hMax)
-  const mh = f.filas * fh + f.huecos
+    ? caben.sort((x, y) => y.alto - x.alto || y.fw - x.fw)[0]
+    : formas.sort((x, y) => x.alto - y.alto || y.fw - x.fw)[0]
+  const mh = f.filas * f.fh + f.huecos
   return {
-    con: 'fotos', pw: f.pw, tw: f.tw, fw: f.fw, fh, mh, apiladas: f.apiladas, tTit: f.tTit, tDesc: f.tDesc, tPie: f.tPie, tMeta: f.tMeta, lhT, lhM, lhD, cifras,
-    altoTxt: f.altoTxt, alto: Math.max(mh + f.altoPie, f.altoTxt), altoMax: Math.max(...formas.map(x => x.altoMax)),
+    con: 'fotos', pw: f.pw, tw: f.tw, fw: f.fw, fh: f.fh, mh, apiladas: f.apiladas, tTit: f.tTit, tDesc: f.tDesc, tPie: f.tPie, tMeta: f.tMeta, lhT, lhM, lhD, cifras,
+    altoTxt: f.altoTxt, alto: f.alto, altoMax: Math.max(...formas.map(x => x.alto)),
   }
 }
 
@@ -1233,7 +1410,7 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
 
   if (m.con === 'tarjeta') {
     let yt = y + m.lhT * 0.8
-    fuente(doc, F.SANS, 'bold', 11.5, TINTA); nuevoCampo()
+    fuente(doc, F.SANS, 'bold', T.LOGRO, TINTA); nuevoCampo()
     m.tTit.forEach(l => { texto(doc, l, ML, yt); yt += m.lhT })
     const yc = y + m.altoTit
     await dibujarDiagrama(doc, diagramaDe(a), ML, yc, m.dw, m.dh, aHex(col))
@@ -1241,18 +1418,18 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
     pieFoto(doc, m.tPie, ML, yc + m.dh + 4)
     const cx = ML + m.dw + 6
     yt = yc + m.lhM * 0.8
-    fuente(doc, F.SANS, 'normal', 7.5, col); nuevoCampo()
+    fuente(doc, F.SANS, 'normal', T.PIE, col); nuevoCampo()
     m.tMeta.forEach((l, i) => texto(doc, l, cx, yt + i * m.lhM))
     yt += (m.tMeta.length - 1) * m.lhM
     if (refDe(a)) { yt += m.lhM; ponerRef(doc, ctx, a, cx, yt, col) }
     yt += m.lhM * 0.2 + 2 + m.lhC * 0.8
-    fuente(doc, F.SANS, 'normal', 8.8, [58, 46, 48]); nuevoCampo()
+    fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
     m.tDesc.forEach((l, i) => { renglon(doc, l, cx, yt, m.cw, i < m.tDesc.length - 1); yt += m.lhC })
     yt -= m.lhC * 0.8
     if (m.cifras.length) {
       yt += 1
       trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(cx, yt, cx + m.cw, yt)
-      dibujarCifras(doc, m.cifras, cx, yt, m.cw, col, 16)
+      dibujarCifras(doc, m.cifras, cx, yt, m.cw, col)
       yt += ALTO_CIFRAS + 1
     }
     registrar(doc, ctx, a, 'texto', cx, yc, m.cw, m.altoTxt)
@@ -1262,7 +1439,7 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
       let yf = Math.max(yc + m.altoTxt + 3.5, yc + m.dh - (m.enCol * m.hCol + HUECO * (m.enCol - 1)))
       fotos.slice(0, m.enCol).forEach(f => { ponerFoto(doc, ctx, a, f, cx, yf, m.cw, m.hCol); yf += m.hCol + HUECO })
     } else if (m.franja) {
-      const yf = yc + m.cuerpo + 3, fw = (CW - 8 * PT * (fotos.length - 1)) / fotos.length
+      const yf = yc + m.cuerpo + 3, fw = m.fwFranja
       fotos.forEach((f, i) => ponerFoto(doc, ctx, a, f, ML + i * (fw + 8 * PT), yf, fw, m.franja))
     }
     return y + m.alto
@@ -1275,14 +1452,14 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
     : ponerFoto(doc, ctx, a, f, px + i * (m.fw + HUECO), y, m.fw, m.fh))
   pieFoto(doc, m.tPie, px, y + m.mh + 4.2)
   let yt = y + m.lhT * 0.8
-  fuente(doc, F.SANS, 'bold', 11.5, TINTA); nuevoCampo()
+  fuente(doc, F.SANS, 'bold', T.LOGRO, TINTA); nuevoCampo()
   m.tTit.forEach(l => { texto(doc, l, tx, yt); yt += m.lhT })
   yt += 0.5
-  fuente(doc, F.SANS, 'normal', 7.5, col); nuevoCampo()
+  fuente(doc, F.SANS, 'normal', T.PIE, col); nuevoCampo()
   m.tMeta.forEach(l => { texto(doc, l, tx, yt); yt += m.lhM })
   if (refDe(a)) { ponerRef(doc, ctx, a, tx, yt, col); yt += m.lhM }
   yt += 2.5
-  fuente(doc, F.SANS, 'normal', 9, [58, 46, 48]); nuevoCampo()
+  fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
   m.tDesc.forEach((l, i) => { renglon(doc, l, tx, yt, m.tw, i < m.tDesc.length - 1); yt += m.lhD })
   if (m.cifras.length) {
     yt += 1
@@ -1296,33 +1473,33 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
 // Logro sin foto ni infografía: renglón compacto con la fecha al margen.
 function medirRenglon(doc, a) {
   const cw = CW - 30
-  const tTit = lineas(doc, sinPunto(a.accion), cw, F.SANS, 'bold', 9.5)
-  const tDesc = lineas(doc, a.descripcion, cw, F.SANS, 'normal', 8.5)
+  const tTit = lineas(doc, sinPunto(a.accion), cw, F.SANS, 'bold', T.CUERPO)
+  const tDesc = lineas(doc, a.descripcion, cw, F.SANS, 'normal', T.TABLA)
   const inv = inversionDe(a), ci = cifraDe(a)
   const mismo = ci && inv && ci.v === inv.v
   const nRef = refDe(a) ? 1 : 0
   const extras = [a.area, a.lugar, ci && `${ci.v} ${ci.l}`.trim(), inv && !mismo && `Inversión: ${inv.v}`].filter(Boolean).join('  ·  ')
-  const tMeta = lineas(doc, extras, cw, F.SANS, 'normal', 7.5)
-  const lhT = altoLinea(9.5, 1.25), lhD = altoLinea(8.5, 1.4), lhM = altoLinea(7.5, 1.35)
+  const tMeta = lineas(doc, extras, cw, F.SANS, 'normal', T.PIE)
+  const lhT = altoLinea(T.CUERPO, 1.25), lhD = altoLinea(T.TABLA, 1.4), lhM = altoLinea(T.PIE, 1.35)
   return { renglon: true, cw, tTit, tDesc, tMeta, lhT, lhD, lhM, alto: tTit.length * lhT + 1 + tDesc.length * lhD + 1.5 + (tMeta.length + nRef) * lhM + 4 }
 }
 
 function renglonAccion(doc, ctx, a, m, y, col, seccion) {
-  anotarPendientes(doc, ctx, a, seccion)
+  anotarPendientes(doc, ctx, a, seccion, false)
   if (OPC.debug) { trazo(doc, [220, 30, 30]); doc.setLineWidth(0.25); doc.rect(ML, y, CW, m.alto, 'S') }
   registrar(doc, ctx, a, 'bloque', ML, y, CW, m.alto)
   anotarLogro(doc, ctx, a)
   const cx = ML + 30
-  fuente(doc, F.SANS, 'bold', 7.5, SUB)
+  fuente(doc, F.SANS, 'bold', T.PIE, SUB)
   // Al margen, la fecha; si el logro es un acumulado, el periodo en dos renglones.
   if (esAcumulado(a)) PERIODO_CORTO.split(' – ').forEach((p, i, ps) => doc.text(i < ps.length - 1 ? `${p} –` : p, ML, y + m.lhT * 0.8 + i * 3.3))
   else doc.text(fechaCorta(a.fecha), ML, y + m.lhT * 0.8)
   let yy = y + m.lhT * 0.8
-  fuente(doc, F.SANS, 'bold', 9.5, TINTA); nuevoCampo(); m.tTit.forEach(l => { texto(doc, l, cx, yy); yy += m.lhT })
+  fuente(doc, F.SANS, 'bold', T.CUERPO, TINTA); nuevoCampo(); m.tTit.forEach(l => { texto(doc, l, cx, yy); yy += m.lhT })
   yy += 0.6
-  fuente(doc, F.SANS, 'normal', 8.5, [70, 58, 60]); nuevoCampo(); m.tDesc.forEach((l, i) => { renglon(doc, l, cx, yy, m.cw, i < m.tDesc.length - 1); yy += m.lhD })
+  fuente(doc, F.SANS, 'normal', T.TABLA, [70, 58, 60]); nuevoCampo(); m.tDesc.forEach((l, i) => { renglon(doc, l, cx, yy, m.cw, i < m.tDesc.length - 1); yy += m.lhD })
   yy += 1
-  fuente(doc, F.SANS, 'normal', 7.5, col); nuevoCampo(); m.tMeta.forEach(l => { texto(doc, l, cx, yy); yy += m.lhM })
+  fuente(doc, F.SANS, 'normal', T.PIE, col); nuevoCampo(); m.tMeta.forEach(l => { texto(doc, l, cx, yy); yy += m.lhM })
   ponerRef(doc, ctx, a, cx, yy, col)
   trazo(doc, LINEA); doc.setLineWidth(0.2); doc.setLineDashPattern([0.4, 0.9], 0)
   doc.line(ML, y + m.alto - 1.5, W - ML, y + m.alto - 1.5); doc.setLineDashPattern([], 0)
@@ -1351,39 +1528,39 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral)
   const col = hexARgb(d.color), seccion = `${d.corto} · Logros`
   anotarPendientes(doc, ctx, a, seccion); nuevoCampo()
   anotarLogro(doc, ctx, a)
-  versalitas(doc, 'Logro destacado', ML, y, { tam: 7, color: col, cs: 0.55 })
-  const tTit = lineas(doc, sinPunto(a.accion), CW, F.SERIF, 'normal', 21)
-  const lhTit = altoLinea(21, 1.08)
-  fuente(doc, F.SERIF, 'normal', 21, TINTA)
+  versalitas(doc, 'Logro destacado', ML, y, { color: col })
+  const tTit = lineas(doc, sinPunto(a.accion), CW, F.SERIF, 'normal', T.DESTACADO)
+  const lhTit = altoLinea(T.DESTACADO, 1.08)
+  fuente(doc, F.SERIF, 'normal', T.DESTACADO, TINTA)
   tTit.forEach((l, i) => texto(doc, l, ML, y + 3 + lhTit * (i + 0.8)))
   y += 3 + lhTit * tTit.length + 3.5
-  const mw = 118, sx = ML + mw + 8, sw = W - ML - sx
+  const dg = diagramaDe(a)
+  const mw = dg ? ANCHO_INFOGRAFIA : 118, sx = ML + mw + 8, sw = W - ML - sx
   const invA = inversionDe(a)
-  const tMeta = lineas(doc, [metaAccion(a), invA && `Inversión: ${invA.v}`].filter(Boolean).join('  ·  '), CW, F.SANS, 'normal', 8)
-  fuente(doc, F.SANS, 'normal', 8, col)
-  tMeta.forEach(l => { doc.text(l, ML, y); y += altoLinea(8, 1.35) })
-  if (refDe(a)) { ponerRef(doc, ctx, a, ML, y, col); y += altoLinea(8, 1.35) }
+  const tMeta = lineas(doc, [metaAccion(a), invA && `Inversión: ${invA.v}`].filter(Boolean).join('  ·  '), CW, F.SANS, 'normal', T.PIE)
+  fuente(doc, F.SANS, 'normal', T.PIE, col)
+  tMeta.forEach(l => { doc.text(l, ML, y); y += altoLinea(T.PIE, 1.35) })
+  if (refDe(a)) { ponerRef(doc, ctx, a, ML, y, col); y += altoLinea(T.PIE, 1.35) }
   y += 2.5
   const yTop = y
 
-  const dg = diagramaDe(a)
   if (dg) {
     const h = mw / DIAGRAMA_RATIO
     await dibujarDiagrama(doc, dg, ML, y, mw, h, d.color); y += h
   } else if (fotos[0]) {
-    const h = mw * 0.56
+    const h = mw / RATIOS_FOTO[0]
     ponerFoto(doc, ctx, a, fotos[0], ML, y, mw, h); y += h
   }
   if (dg || fotos[0]) {
-    const tPie = lineas(doc, pieDe(a), mw, F.SERIF, 'italic', 8.5).slice(0, 2)
-    pieFoto(doc, tPie, ML, y + 4.2); y += 4 + tPie.length * 3.6 + 4
+    const tPie = lineas(doc, pieDe(a), mw, F.SERIF, 'italic', T.PIE).slice(0, 2)
+    pieFoto(doc, tPie, ML, y + 4.2); y += 4 + tPie.length * LH_PIE + 4
   }
-  const lh = altoLinea(10.5, 1.45)
+  const lh = altoLinea(T.CUERPO, 1.45)
   String(a.descripcion || '').split(/\n+/).filter(p => p.trim()).forEach(p => {
-    const ls = lineas(doc, p.trim(), mw, F.SANS, 'normal', 10.5)
+    const ls = lineas(doc, p.trim(), mw, F.SANS, 'normal', T.CUERPO)
     ls.forEach((l, i) => {
       if (y > PIE - 4) y = nuevaPagina(doc, ctx, seccion, col)
-      fuente(doc, F.SANS, 'normal', 10.5, [58, 46, 48])
+      fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
       renglon(doc, l, ML, y, mw, i < ls.length - 1); y += lh
     })
     y += 3
@@ -1394,15 +1571,15 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral)
   const cifras = cifrasEje(acciones, a, indiceLateral ? 3 : 4)
   let ys = yTop
   if (cifras.length) {
-    versalitas(doc, 'Resultados del eje', sx, ys + 2.5, { tam: 7, color: col, cs: 0.55 })
+    versalitas(doc, 'Resultados del eje', sx, ys + 2.5, { color: col })
     ys += 6
     cifras.forEach((c, i) => {
       if (i) { trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(sx, ys, sx + sw, ys) }
-      ajustar(doc, c.v, F.LIGHT, 'normal', 22, sw)
+      ajustar(doc, c.v, F.LIGHT, 'normal', D.CIFRA_MENOR, sw)
       doc.setTextColor(col[0], col[1], col[2]); doc.text(c.v, sx, ys + 10)
-      const et = lineasVersalitas(doc, c.l, sw, 6.2, 0.5).slice(0, 3)
-      et.forEach((t, k) => versalitas(doc, t, sx, ys + 14.5 + k * 3, { tam: 6.2, cs: 0.5 }))
-      ys += 15 + et.length * 3 + 3
+      const et = lineasVersalitas(doc, c.l, sw).slice(0, 3)
+      et.forEach((t, k) => versalitas(doc, t, sx, ys + 14.5 + k * 3.1))
+      ys += 15 + et.length * 3.1 + 3
     })
   }
   if (!dg && fotos[1] && ys + sw * 0.75 < PIE) {
@@ -1428,12 +1605,12 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   let y = nuevaPagina(doc, ctx, seccion, col)
   const pagInicio = doc.getNumberOfPages()
   if (ctx.pagEje) ctx.pagEje[d.cod] = pagInicio
-  y = apertura(doc, y + 4, `${d.kick} · ${d.nombre}`, 'Logros', col, 26) - 3
+  y = apertura(doc, y + 4, `${d.kick} · ${d.nombre}`, 'Logros', col) - 3
 
   if (textos.entradilla) {
-    const lhE = altoLinea(13, 1.3)
-    fuente(doc, F.SERIF, 'italic', 13, TINTA)
-    lineas(doc, textos.entradilla, CW, F.SERIF, 'italic', 13).forEach(l => { doc.text(l, ML, y + lhE * 0.75); y += lhE })
+    const lhE = altoLinea(T.LOGRO, 1.3)
+    fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
+    lineas(doc, textos.entradilla, CW, F.SERIF, 'italic', T.LOGRO).forEach(l => { doc.text(l, ML, y + lhE * 0.75); y += lhE })
     y += 6
   }
 
@@ -1444,14 +1621,14 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   const indiceLateral = (x, y1, w) => {
     if (grupos.length < 2) return null
     const lh = 3.6
-    const filas = grupos.map(g => lineas(doc, g.nombre, w - 12, F.SANS, 'normal', 8))
+    const filas = grupos.map(g => lineas(doc, g.nombre, w - 12, F.SANS, 'normal', T.TABLA))
     const alto = 8 + filas.reduce((s, l) => s + l.length * lh + 1.8, 0)
     if (y1 + alto > PIE) return null
-    versalitas(doc, 'En este eje', x, y1 + 2.5, { tam: 7, color: col, cs: 0.55 })
+    versalitas(doc, 'En este eje', x, y1 + 2.5, { color: col })
     let yy = y1 + 9
     grupos.forEach((g, i) => {
-      fuente(doc, F.SANS, 'bold', 8, col); doc.text(String(i + 1), x, yy)
-      fuente(doc, F.SANS, 'normal', 8, TINTA)
+      fuente(doc, F.SANS, 'bold', T.TABLA, col); doc.text(String(i + 1), x, yy)
+      fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
       filas[i].forEach((l, k) => doc.text(l, x + 5, yy + k * lh))
       indiceBloques.push({ g, pag: doc.getNumberOfPages(), x: x + w, y: yy })
       yy += filas[i].length * lh + 1.8
@@ -1464,7 +1641,7 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   } else {
     const cifras = cifrasEje(acciones, null)
     if (cifras.length) {
-      versalitas(doc, 'Resultados del eje', ML, y, { tam: 7, color: col, cs: 0.55 })
+      versalitas(doc, 'Resultados del eje', ML, y, { color: col })
       y = franjaCifras(doc, y + 3, cifras.map(c => [c.v, c.l]), col) - 2
     }
   }
@@ -1472,13 +1649,13 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   if (grupos.length > 1 && !indiceBloques.length) {
     const filasInd = Math.ceil(grupos.length / 2), altoInd = 7 + filasInd * 5.6 + 6
     if (y + altoInd > PIE) { cierraPagina(doc, ctx, y); y = nuevaPagina(doc, ctx, seccion, col) }
-    versalitas(doc, 'En este eje', ML, y + 1, { tam: 7, color: col, cs: 0.55 })
+    versalitas(doc, 'En este eje', ML, y + 1, { color: col })
     trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML, y + 3.4, W - ML, y + 3.4)
     const wc = (CW - 10) / 2
     grupos.forEach((g, i) => {
       const x = ML + Math.floor(i / filasInd) * (wc + 10), yy = y + 8.6 + (i % filasInd) * 5.6
-      fuente(doc, F.SANS, 'bold', 9, col); doc.text(String(i + 1), x, yy)
-      ajustar(doc, g.nombre, F.SANS, 'normal', 9.5, wc - 16, 7.5)
+      fuente(doc, F.SANS, 'bold', T.CUERPO, col); doc.text(String(i + 1), x, yy)
+      ajustar(doc, g.nombre, F.SANS, 'normal', T.CUERPO, wc - 16, T.PIE)
       doc.setTextColor(TINTA[0], TINTA[1], TINTA[2]); doc.text(g.nombre, x + 6, yy)
       indiceBloques.push({ g, pag: doc.getNumberOfPages(), x: x + wc, y: yy })
     })
@@ -1486,17 +1663,20 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   }
   if (resto.length && y + 60 > PIE) { cierraPagina(doc, ctx, y); y = nuevaPagina(doc, ctx, seccion, col) }
 
-  // Paginación con relleno, en dos pasos por página. Primero se decide qué
-  // cabe con los logros en su forma más compacta (fotos a 120 pt), siempre en
-  // el orden editorial del bloque. Al cerrar la página, el espacio
-  // que sobra se reparte entre las fotos de sus logros, que crecen hasta su
+  // Paginación en tres pasos. (1) Plan: el contenido se reparte en páginas con
+  // los logros en su forma más compacta (fotos a 120 pt), siempre en el orden
+  // editorial del bloque. (2) Equilibrio: una página que quedaría casi vacía
+  // toma el último logro de la anterior. (3) Dibujo: el espacio que sobra en
+  // cada página se reparte entre las fotos de sus logros, que crecen hasta su
   // tamaño máximo. Así no quedan huecos al pie ni fotos miniatura.
   let lado = 'izq'
-  const util = PIE - 30
-  const medir = (a, objetivo = 0, holgado = false) => destacada(a) ? planBloque(doc, a, fotosDe(a), objetivo, holgado) : medirRenglon(doc, a)
+  const medir = (a, objetivo = 0) => destacada(a) ? planBloque(doc, a, fotosDe(a), objetivo) : medirRenglon(doc, a)
   const altoItem = m => m.alto + (m.renglon ? 2 : SEP_LOGROS)
   let buf = [], usado = 0, y0 = y
   const libre = () => PIE - y0 - usado
+  // Plan: cada página es { y0, items }; cada elemento lleva en `h` el alto que ocupa.
+  const paginas = []
+  const cierra = () => { paginas.push({ y0, items: buf }); buf = []; usado = 0; y0 = 30 }
   const dibujaPagina = async (ultima) => {
     // Reparto del sobrante entre los logros que pueden crecer.
     const logros = buf.filter(it => it.a && !it.min.renglon)
@@ -1506,12 +1686,6 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
     const planes = buf.map(it => it.a && !it.min.renglon && parte > 0 ? medir(it.a, it.min.alto + (it.min.altoMax - it.min.alto) * parte) : it.min)
     // Lo que todavía sobra (las fotos ya están en su tamaño máximo) se reparte
     // como separación entre los logros de la página, hasta 40 mm por espacio.
-    // Página con un solo logro que aún dejaría más de 20 % libre: sus fotos
-    // crecen por encima del máximo habitual, hasta quedar cuadradas.
-    if (!ultima && logros.length === 1) {
-      const i = buf.indexOf(logros[0])
-      if (sobra - (planes[i].alto - logros[0].min.alto) > util * 0.2) planes[i] = medir(logros[0].a, logros[0].min.alto + sobra, true)
-    }
     const crecio = buf.reduce((t, it, i) => t + (it.a && !it.min.renglon ? planes[i].alto - it.min.alto : 0), 0)
     const espacios = buf.filter((it, i) => it.a && i < buf.length - 1).length
     const extra = !ultima && espacios ? Math.min(40, Math.max(0, sobra - crecio) / espacios) : 0
@@ -1522,25 +1696,25 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
         // Encabezado de bloque: título editorial y, debajo, la frase puente.
         it.titulo.pag = doc.getNumberOfPages()
         yy += 4.5
-        fuente(doc, F.SERIF, 'normal', 15, TINTA)
-        it.tt.forEach((l, k) => doc.text(l, ML, yy + k * altoLinea(15, 1.1)))
-        yy += (it.tt.length - 1) * altoLinea(15, 1.1) + 2.5
+        fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
+        it.tt.forEach((l, k) => doc.text(l, ML, yy + k * altoLinea(T.SECCION, 1.1)))
+        yy += (it.tt.length - 1) * altoLinea(T.SECCION, 1.1) + 2.5
         trazo(doc, col); doc.setLineWidth(0.35); doc.line(ML, yy, W - ML, yy)
         yy += 7
         if (it.tp.length) {
-          fuente(doc, F.SERIF, 'italic', 11, SUB)
+          fuente(doc, F.SERIF, 'italic', T.LOGRO, SUB)
           it.tp.forEach((l, k) => doc.text(l, ML, yy - 2 + k * LH_PUENTE))
           yy += it.tp.length * LH_PUENTE + 1.5
         }
       } else if (it.breve) {
-        versalitas(doc, 'En breve', ML, yy + 2.2, { tam: 6.8, color: col, cs: 0.55 })
+        versalitas(doc, 'En breve', ML, yy + 2.2, { color: col })
         yy += ALTO_BREVE
       } else if (it.cierre) {
         relleno(doc, DORADO); doc.rect(ML, yy + 2, 22, 0.6, 'F')
-        fuente(doc, F.SERIF, 'italic', 12, TINTA)
+        fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
         it.cierre.forEach((l, k) => doc.text(l, ML, yy + 8 + k * LH_CIERRE))
         const yr = yy + 8 + it.cierre.length * LH_CIERRE
-        fuente(doc, F.SERIF, 'italic', 8.5, col)
+        fuente(doc, F.SERIF, 'italic', T.PIE, col)
         const t = 'Continúa en «La agenda del tercer año»'
         doc.text(t, ML, yr)
         ctx.refs?.push({ pag: doc.getNumberOfPages(), x: ML + doc.getTextWidth(t), y: yr, col, tipo: 'agenda' })
@@ -1563,23 +1737,21 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
       }
     }
     cierraPagina(doc, ctx, Math.min(yy, PIE), ultima)
-    buf = []; usado = 0
-    if (!ultima) y0 = nuevaPagina(doc, ctx, seccion, col)
   }
 
   for (const g of grupos) {
     const pend = g.filas.map(a => ({ a, min: medir(a) }))
     const hayFichas = pend.some(it => !it.min.renglon)
-    const tt = lineas(doc, g.nombre, CW, F.SERIF, 'normal', 15)
-    const tp = g.puente ? lineas(doc, g.puente, CW, F.SERIF, 'italic', 11) : []
-    const altoTitulo = 4.5 + (tt.length - 1) * altoLinea(15, 1.1) + 2.5 + 7 + (tp.length ? tp.length * LH_PUENTE + 1.5 : 0)
+    const tt = lineas(doc, g.nombre, CW, F.SERIF, 'normal', T.SECCION)
+    const tp = g.puente ? lineas(doc, g.puente, CW, F.SERIF, 'italic', T.LOGRO) : []
+    const altoTitulo = 4.5 + (tt.length - 1) * altoLinea(T.SECCION, 1.1) + 2.5 + 7 + (tp.length ? tp.length * LH_PUENTE + 1.5 : 0)
     // El subtítulo nunca queda solo al pie: necesita 140 pt libres después y
     // que quepa al menos un logro de su grupo.
     const tras = libre() - altoTitulo
     const cabe = pend[0].min.alto <= tras
-    if (buf.length && (tras < 140 * PT || !cabe)) await dibujaPagina(false)
-    else if (!buf.length && y0 > 31 && (tras < 140 * PT || !cabe)) { cierraPagina(doc, ctx, y0); y0 = nuevaPagina(doc, ctx, seccion, col) }
-    buf.push({ titulo: g, tt, tp }); usado += altoTitulo
+    if (buf.length && (tras < 140 * PT || !cabe)) cierra()
+    else if (!buf.length && y0 > 31 && (tras < 140 * PT || !cabe)) cierra()
+    buf.push({ titulo: g, tt, tp, h: altoTitulo }); usado += altoTitulo
 
     while (pend.length) {
       let i = 0
@@ -1590,8 +1762,9 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
         if (i < 0) {
           // Nada cabe: página nueva. Si la página ya solo tiene el subtítulo
           // o está vacía, el logro se coloca aunque no quepa completo.
-          if (buf.some(it => it.a)) { await dibujaPagina(false); continue }
-          if (y0 > 31 && buf.every(it => it.titulo)) { cierraPagina(doc, ctx, y0); y0 = nuevaPagina(doc, ctx, seccion, col); if (pend[0].min.alto <= libre()) continue }
+          if (buf.some(it => it.a)) { cierra(); continue }
+          // La página queda solo con la apertura; el subtítulo pasa a la siguiente.
+          if (y0 > 31 && buf.every(it => it.titulo)) { paginas.push({ y0, items: [] }); y0 = 30; if (pend[0].min.alto <= libre()) continue }
           i = 0
         }
       }
@@ -1600,29 +1773,73 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
       // cuando el bloque también lleva fichas completas.
       const previo = buf[buf.length - 1]
       if (it.min.renglon && hayFichas && !(previo?.a && previo.min.renglon) && !previo?.breve) {
-        if (libre() < ALTO_BREVE + altoItem(it.min) && buf.some(x => x.a)) await dibujaPagina(false)
-        buf.push({ breve: true }); usado += ALTO_BREVE
+        if (libre() < ALTO_BREVE + altoItem(it.min) && buf.some(x => x.a)) cierra()
+        buf.push({ breve: true, h: ALTO_BREVE }); usado += ALTO_BREVE
       }
-      buf.push(it); usado += altoItem(it.min)
+      buf.push({ ...it, h: altoItem(it.min), conBreve: hayFichas }); usado += altoItem(it.min)
     }
-    usado += 2
+    usado += 2; buf[buf.length - 1].h += 2
   }
 
   // Cierre del eje: la frase que enlaza con su compromiso del año siguiente.
   if (textos.cierre) {
-    const tc = lineas(doc, textos.cierre, CW, F.SERIF, 'italic', 12)
+    const tc = lineas(doc, textos.cierre, CW, F.SERIF, 'italic', T.LOGRO)
     const alto = 8 + tc.length * LH_CIERRE + 5
-    if (libre() < alto && buf.some(x => x.a)) await dibujaPagina(false)
-    buf.push({ cierre: tc, alto }); usado += alto
+    if (libre() < alto && buf.some(x => x.a)) cierra()
+    buf.push({ cierre: tc, alto, h: alto }); usado += alto
   }
-  await dibujaPagina(true)
+  if (buf.length || !paginas.length) cierra()
+
+  // Equilibrio: ninguna página interior con menos del 40 % ocupado. La que
+  // quedaría casi vacía toma, de uno en uno, los últimos logros de la página
+  // anterior (con su subtítulo o su rótulo «En breve» si quedarían solos),
+  // mientras la anterior conserve también ese mínimo.
+  const altoDe = items => items.reduce((t, it) => t + it.h, 0)
+  const ultimoLote = items => {
+    const i = items.length - 1
+    if (i < 0 || !items[i].a) return null
+    let desde = i, breveNuevo = false
+    if (items[i].min.renglon) {
+      if (items[i - 1]?.breve) desde = i - 1
+      else if (items[i - 1]?.a && items[i - 1].min.renglon && items[i].conBreve) breveNuevo = true
+    }
+    if (items[desde - 1]?.titulo) desde--
+    return { desde, breveNuevo }
+  }
+  for (let k = 1; k < paginas.length; k++) {
+    const pg = paginas[k], prev = paginas[k - 1]
+    for (let vuelta = 0; vuelta < 8 && pg.items.length && altoDe(pg.items) / (PIE - pg.y0) < OCUPA_MIN; vuelta++) {
+      const lote = ultimoLote(prev.items)
+      if (!lote) break
+      const queda = prev.items.slice(0, lote.desde)
+      let pasa = prev.items.slice(lote.desde), sigue = pg.items
+      // Un tramo «En breve» que continúa lleva un solo rótulo, al inicio.
+      if (pasa[pasa.length - 1].min.renglon) {
+        if (sigue[0]?.breve) sigue = sigue.slice(1)
+        if ((lote.breveNuevo || pg.items[0]?.breve) && !pasa.some(x => x.breve)) pasa = [...pasa.slice(0, -1), { breve: true, h: ALTO_BREVE }, pasa[pasa.length - 1]]
+      }
+      const nueva = [...pasa, ...sigue]
+      if (altoDe(nueva) > PIE - pg.y0) break
+      if (!queda.some(it => it.a) || altoDe(queda) / (PIE - prev.y0) < OCUPA_MIN) break
+      prev.items = queda; pg.items = nueva
+    }
+  }
+
+  // Dibujo, página por página.
+  for (let k = 0; k < paginas.length; k++) {
+    const pg = paginas[k]
+    y0 = k ? nuevaPagina(doc, ctx, seccion, col) : pg.y0
+    if (!pg.items.length) { cierraPagina(doc, ctx, y0); continue }
+    buf = pg.items; usado = altoDe(buf)
+    await dibujaPagina(k === paginas.length - 1)
+  }
 
   // Páginas del índice «En este eje», ya conocidas.
   const ultima = doc.getNumberOfPages()
   indiceBloques.forEach(e => {
     if (!e.g.pag) return
     doc.setPage(e.pag)
-    fuente(doc, F.SANS, 'normal', 8.5, SUB)
+    fuente(doc, F.SANS, 'normal', T.TABLA, SUB)
     doc.text(String(e.g.pag), e.x, e.y, { align: 'right' })
   })
   doc.setPage(ultima)
@@ -1639,30 +1856,28 @@ export function pendientesCaptura(doc, ctx, continuidad = []) {
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'Solo en el borrador', 'Pendientes de captura')
   if (filas.length) {
-    fuente(doc, F.SANS, 'normal', 9.5, [58, 46, 48])
+    fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
     doc.text(`${filas.length} textos de plantilla entre corchetes. La versión final no se genera mientras existan.`, ML, y - 3)
     tabla(doc, ctx, 'Pendientes de captura', GUINDA, {
       startY: y + 2,
       head: [['Pág.', 'Eje', 'Logro', 'Campo', 'Pendiente']],
       body: filas.map(f => [f.pag, f.eje, f.logro, f.campo, f.marca]),
-      styles: { fontSize: 7.6 },
       columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 24 }, 2: { cellWidth: 'auto' }, 3: { cellWidth: 26 }, 4: { cellWidth: 44 } },
     })
     y = (doc.lastAutoTable?.finalY ?? y) + 16
   }
   if (continuidad.length) {
     if (y + 45 > PIE) y = nuevaPagina(doc, ctx, 'Pendientes de captura') + 6
-    fuente(doc, F.SERIF, 'normal', 17, TINTA); doc.text('Continuidad', ML, y)
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA); doc.text('Continuidad', ML, y)
     relleno(doc, DORADO); doc.rect(ML, y + 2.5, 22, 0.6, 'F')
     const sinBloque = continuidad.filter(f => f.tipo === 'Logro sin bloque').length
-    fuente(doc, F.SANS, 'normal', 9.5, [58, 46, 48])
+    fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
     doc.text(`${continuidad.length} ${continuidad.length === 1 ? 'aviso' : 'avisos'} sobre el orden y el enlace de los logros.` +
       (sinBloque ? ` La versión final no se genera con logros sin bloque (${sinBloque}).` : ' Ninguno impide generar la versión final.'), ML, y + 9)
     tabla(doc, ctx, 'Pendientes de captura', GUINDA, {
       startY: y + 13,
       head: [['Eje', 'Aviso', 'Detalle']],
       body: continuidad.map(f => [f.eje, f.tipo, f.detalle]),
-      styles: { fontSize: 7.6 },
       columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 36 }, 2: { cellWidth: 'auto' } },
     })
   }
@@ -1690,6 +1905,9 @@ export function revisarMaquetacion(ctx) {
     .forEach(p => avisos.push(`p. ${p.pag}: ${Math.round(p.libre * 100)} % libre al pie`))
   const fotos = lay.rects.filter(r => r.tipo === 'foto')
   const resumen = {
+    fotosBajas: (lay.fotos || []).filter(f => f.ppp < 120).sort((x, y) => x.ppp - y.ppp),
+    documentos: (lay.fotos || []).filter(f => f.documento),
+    paginasFoto: (lay.fotos || []).map(f => ({ id: f.id, pag: f.pag })),
     avisos, fotos: fotos.length, fotoMinPt: fotos.length ? Math.round(Math.min(...fotos.map(r => r.h)) / PT) : null,
     paginas: lay.paginas.map(p => ({ pag: p.pag, libre: Math.round(p.libre * 100), ultima: p.ultima })),
   }
@@ -1770,34 +1988,34 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
     const x = ML + i * wr + (i ? 5 : 0)
     if (i) { trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML + i * wr, y + 2.8, ML + i * wr, y + 10.2) }
     const [num1, ...uni] = v.split(' ')
-    fuente(doc, F.LIGHT, 'normal', 20, GUINDA); doc.text(num1, x, y + 9.2)
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, GUINDA); doc.text(num1, x, y + 9.2)
     let xl = x + doc.getTextWidth(num1) + 2.5
-    if (uni.length) { fuente(doc, F.SANS, 'normal', 10, GUINDA); doc.text(uni.join(' '), xl - 1, y + 9.2); xl += doc.getTextWidth(uni.join(' ')) + 2 }
-    const ls = lineasVersalitas(doc, l, ML + (i + 1) * wr - xl - 3, 6.5, 0.4).slice(0, 3)
-    const y0 = y + 7.4 - (ls.length - 1) * 1.5
-    ls.forEach((t, k) => versalitas(doc, t, xl, y0 + k * 3, { tam: 6.5, cs: 0.4 }))
+    if (uni.length) { fuente(doc, F.SANS, 'normal', T.CUERPO, GUINDA); doc.text(uni.join(' '), xl - 1, y + 9.2); xl += doc.getTextWidth(uni.join(' ')) + 2 }
+    const ls = lineasVersalitas(doc, l, ML + (i + 1) * wr - xl - 3).slice(0, 3)
+    const y0 = y + 7.4 - (ls.length - 1) * 1.55
+    ls.forEach((t, k) => versalitas(doc, t, xl, y0 + k * 3.1))
   })
   y += 15.5
 
   // ── Logro estelar: cifra, rótulo y texto completo; sin inversión ───────────
   const c = cifraDe(h)
   const tx = c ? ML + 80 : ML + 9, tw = W - ML - 8 - tx
-  let tamH = 11.5, tl
-  for (; ; tamH -= 0.5) {
-    tl = lineas(doc, sinPunto(h.accion), tw, F.SANS, 'normal', tamH)
-    if (tl.length <= 4 || tamH <= 9.5) break
+  let tamH = T.LOGRO, tl
+  for (const paso of escalones(T.LOGRO, T.CUERPO)) {
+    tamH = paso; tl = lineas(doc, sinPunto(h.accion), tw, F.SANS, 'normal', tamH)
+    if (tl.length <= 4) break
   }
   const lhH = altoLinea(tamH, 1.4)
-  const etH = c ? lineasVersalitas(doc, c.l, 62, 6.8, 0.5) : []
+  const etH = c ? lineasVersalitas(doc, c.l, 62) : []
   const altoT = tl.length * lhH
   const hh = Math.max(28, altoT + 11, 19 + etH.length * 3.2 + 9)
   relleno(doc, GUINDA); doc.rect(ML, y, CW, hh, 'F')
   relleno(doc, DORADO); doc.rect(ML, y, 1.6, hh, 'F')
   if (c) {
     const yc = y + (hh - (19 + etH.length * 3.2)) / 2
-    ajustar(doc, c.v, F.SERIF, 'normal', 34, 62, 16)
+    ajustar(doc, c.v, F.SERIF, 'normal', T.PAGINA, 62, T.SECCION)
     doc.setTextColor(255, 255, 255); doc.text(c.v, ML + 9, yc + 12)
-    etH.forEach((t, k) => versalitas(doc, t, ML + 9, yc + 18.5 + k * 3.2, { tam: 6.8, color: DORADO_CLARO, cs: 0.5 }))
+    etH.forEach((t, k) => versalitas(doc, t, ML + 9, yc + 18.5 + k * 3.2, { color: DORADO_CLARO }))
     opacidad(doc, 0.35, () => { trazo(doc, DORADO_CLARO); doc.setLineWidth(0.2); doc.line(tx - 6, y + 6, tx - 6, y + hh - 6) })
   }
   fuente(doc, F.SANS, 'normal', tamH, BLANCO)
@@ -1806,17 +2024,16 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
   y += hh + 3.4
 
   // ── Tarjetas: tres destacadas (las de mayor monto) y el resto, compactas ───
-  // Cada tarjeta lleva su texto completo. La fila toma el alto de su tarjeta
-  // más larga; si no cabe todo, el cuerpo baja un poco (la descripción nunca
-  // de 8 pt).
+  // Cada tarjeta lleva su texto completo, siempre en los tamaños de la escala.
+  // La fila toma el alto de su tarjeta más larga.
   const vm = resto.map(a => ({ a, ...tarjetaLogro(a) }))
   const top = [...vm].sort((p, q) => q.peso - p.peso).slice(0, 3)
   const orden = [...top, ...vm.filter(v => !top.includes(v))]
   const gap = 3.2, cw = (CW - gap * 2) / 3, pad = 4, tw2 = cw - pad * 2, IC = 5, SUP = 3.6, ALTO_CIERRE = 11
-  const medir = (v, grande, k) => {
-    const tamC = (grande ? 26 : 21) * k, tamE = (grande ? 9.8 : 9.2) * k, tamD = Math.max(8, (grande ? 8.6 : 8.3) * k)
+  const medir = (v, grande) => {
+    const tamC = grande ? D.CIFRA : D.CIFRA_MENOR, tamE = T.CUERPO, tamD = T.TABLA
     if (!v.cifra) {
-      const tamT = (grande ? 11.5 : 10.5) * k
+      const tamT = T.LOGRO
       const ds = lineas(doc, v.texto, tw2, F.SANS, 'bold', tamT)
       return { tamT, ds, alto: SUP + IC + 7 + (ds.length - 1) * altoLinea(tamT, 1.25) + (v.pie ? 10 : 5) }
     }
@@ -1827,13 +2044,9 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
     return { tamC, tamE, tamD, et, ds, yC, alto }
   }
   const disponible = PIE - 2 - y - ALTO_CIERRE
-  let k = 1, med, filas
-  for (; ; k -= 0.01) {
-    med = orden.map((v, i) => medir(v, i < 3, k))
-    filas = []
-    for (let i = 0; i < med.length; i += 3) filas.push(Math.max(i < 3 ? 38 : 32, ...med.slice(i, i + 3).map(m => m.alto)))
-    if (filas.reduce((t, f) => t + f, 0) + gap * (filas.length - 1) <= disponible || k <= 0.9) break
-  }
+  const med = orden.map((v, i) => medir(v, i < 3))
+  let filas = []
+  for (let i = 0; i < med.length; i += 3) filas.push(Math.max(i < 3 ? 38 : 32, ...med.slice(i, i + 3).map(m => m.alto)))
   // El sobrante se reparte entre las filas (hasta 5 mm cada una).
   const libre = disponible - filas.reduce((t, f) => t + f, 0) - gap * (filas.length - 1)
   if (libre > 0 && filas.length) { const extra = Math.min(5, libre / filas.length); filas = filas.map(f => f + extra) }
@@ -1851,22 +2064,22 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
       const corto = EJE_CORTO[e.cod]
       const pmd = e.kick !== 'Eje adicional'
       const maxChip = tw2 - (conIcono ? IC + 2.5 : 0)
-      fuente(doc, F.SANS, 'bold', 6.4)
+      fuente(doc, F.SANS, 'bold', T.ROTULO)
       let chip = pmd && corto ? `${e.kick} · ${corto}` : corto || e.corto
       if (doc.getTextWidth(chip) + 3.6 > maxChip) chip = pmd ? e.kick : chip
       const wc = doc.getTextWidth(chip) + 3.6
       relleno(doc, hexARgb(matiz(hex, 0.86))); doc.roundedRect(x + cw - pad - wc, yy + SUP + 0.3, wc, 4.4, 1.1, 1.1, 'F')
-      fuente(doc, F.SANS, 'bold', 6.4, col); doc.text(chip, x + cw - pad - wc + 1.8, yy + SUP + 3.4)
+      fuente(doc, F.SANS, 'bold', T.ROTULO, col); doc.text(chip, x + cw - pad - wc + 1.8, yy + SUP + 3.5)
     }
     if (v.cifra) {
       // La unidad («millones») va en cuerpo menor junto al número.
       const [num1, ...uni] = /^\$[\d.]+ /.test(v.cifra) ? v.cifra.split(' ') : [v.cifra]
       const unidad = uni.join(' ')
-      fuente(doc, F.SANS, 'normal', m.tamC * 0.42)
+      fuente(doc, F.SANS, 'normal', T.CUERPO)
       const wu = unidad ? doc.getTextWidth(unidad) + 1.6 : 0
-      const tam = ajustar(doc, num1, F.LIGHT, 'normal', m.tamC, tw2 - wu, 12)
+      ajustar(doc, num1, F.LIGHT, 'normal', m.tamC, tw2 - wu, T.LOGRO)
       doc.setTextColor(GUINDA[0], GUINDA[1], GUINDA[2]); doc.text(num1, x + pad, yy + m.yC)
-      if (unidad) { const wn = doc.getTextWidth(num1); fuente(doc, F.SANS, 'normal', tam * 0.42, GUINDA); doc.text(unidad, x + pad + wn + 1.6, yy + m.yC) }
+      if (unidad) { const wn = doc.getTextWidth(num1); fuente(doc, F.SANS, 'normal', T.CUERPO, GUINDA); doc.text(unidad, x + pad + wn + 1.6, yy + m.yC) }
       let ty = yy + m.yC + 2 + altoLinea(m.tamE, 1.2) * 0.8
       fuente(doc, F.SANS, 'bold', m.tamE, TINTA)
       m.et.forEach(l => { doc.text(l, x + pad, ty); ty += altoLinea(m.tamE, 1.2) })
@@ -1878,7 +2091,7 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
       m.ds.forEach((l, j) => doc.text(l, x + pad, yy + SUP + IC + 6 + j * altoLinea(m.tamT, 1.25)))
     }
     if (v.pie) {
-      ajustar(doc, v.pie, F.SANS, 'bold', 7.4, tw2, 6.4)
+      ajustar(doc, v.pie, F.SANS, 'bold', T.PIE, tw2, T.ROTULO)
       if (doc.getTextWidth(v.pie) <= tw2) {
         trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(x + pad, yy + th - 6.9, x + cw - pad, yy + th - 6.9)
         doc.setTextColor(SUB[0], SUB[1], SUB[2]); doc.text(v.pie, x + pad, yy + th - 3.1)
@@ -1890,9 +2103,16 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
   // ── Cierre ────────────────────────────────────────────────────────────────
   const yc = Math.min(Math.max(y + 4.5, PIE - 2 - ALTO_CIERRE + 4), PIE - 7)
   relleno(doc, DORADO); doc.rect(ML, yc, 22, 0.6, 'F')
-  fuente(doc, F.SERIF, 'italic', 13, TINTA)
-  const frase = n >= 2 ? `${enLetra.charAt(0).toUpperCase()}${enLetra.slice(1)} resultados que ya se ven en las calles de Apizaco.` : 'Un resultado que ya se ve en las calles de Apizaco.'
+  fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
+  const frase = n >= 2 ? `Los ${enLetra} logros se detallan en los capítulos de cada eje.` : 'El logro se detalla en el capítulo de su eje.'
   doc.text(frase, ML, yc + 5.8)
+  const fuentes = [...new Set(logros.map(fuenteDe).filter(Boolean))]
+  if (fuentes.length) {
+    anotarFijos(doc, ctx, fuentes, titulo, 'Fuente')
+    fuente(doc, F.SANS, 'normal', T.NOTA, SUB); nuevoCampo()
+    const t = fuentes.join(' · '), w = doc.getTextWidth(t)
+    texto(doc, t, W - ML - w, yc + 5.8)
+  }
   return page
 }
 
@@ -1947,7 +2167,7 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   const SECCION = 'La agenda del tercer año'
   const A = datosAgenda(ejesDatos, metas)
   // Tamaños de la página (pt): título, cifras, itálica, entradilla, texto y versales.
-  const T = { tit: 36, cif: 23, it: 14, ent: 10.5, txt: 9, ver: 7 }
+  const A_T = { tit: D.PORTADILLA, cif: D.CIFRA, it: T.SECCION, ent: T.CUERPO, txt: T.CUERPO, ver: T.ROTULO }
   const CUERPO = [58, 46, 48], LIMITE = PIE
   nuevaPagina(doc, ctx, SECCION)
   const page = doc.getNumberOfPages()
@@ -1962,29 +2182,29 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
 
   // ── Apertura ───────────────────────────────────────────────────────────────
   let y = 28
-  versalitas(doc, `Rumbo a ${AGENDA_ANIO} · Agenda del tercer año`, ML, y, { tam: T.ver, color: GUINDA, cs: 0.6 })
+  versalitas(doc, `Agenda del tercer año · MIR ${AGENDA_ANIO}`, ML, y, { color: GUINDA })
   // El año, monumental y solo en contorno dorado; sale un poco de la caja.
-  fuente(doc, F.SERIF, 'normal', 94)
+  fuente(doc, F.SERIF, 'normal', D.MARCA)
   const wA = doc.getTextWidth(String(AGENDA_ANIO)), xA = W - ML + 4.5 - wA
   trazo(doc, DORADO); doc.setLineWidth(0.28)
   doc.text(String(AGENDA_ANIO), xA, y + 31, { renderingMode: 'stroke' })
-  const titulo = `El tercer año en ${NUM_LETRA[A.items.length + 1] || A.items.length + 1} compromisos`
-  const tit = encaja('título', titulo, CW, 1, F.SERIF, 'normal', T.tit)
-  fuente(doc, F.SERIF, 'normal', T.tit, TINTA); doc.text(tit[0], ML, y + 13)
+  const titulo = `Metas programadas para ${AGENDA_ANIO}`
+  const tit = encaja('título', titulo, CW, 1, F.SERIF, 'normal', A_T.tit)
+  fuente(doc, F.SERIF, 'normal', A_T.tit, TINTA); doc.text(tit[0], ML, y + 13)
   relleno(doc, DORADO); doc.rect(ML, y + 16.6, 22, 0.9, 'F')
-  const wE = xA - 7 - ML, lhE = altoLinea(T.ent, 1.3)
-  const ent = encaja('entradilla', A.entradilla, wE, 5, F.SANS, 'normal', T.ent)
-  fuente(doc, F.SANS, 'normal', T.ent, CUERPO); nuevoCampo()
+  const wE = xA - 7 - ML, lhE = altoLinea(A_T.ent, 1.3)
+  const ent = encaja('entradilla', A.entradilla, wE, 5, F.SANS, 'normal', A_T.ent)
+  fuente(doc, F.SANS, 'normal', A_T.ent, CUERPO); nuevoCampo()
   ent.forEach((l, i) => renglon(doc, l, ML, y + 22.6 + i * lhE, wE, false))
   anota('', A.entradilla)
   y = Math.max(y + 22.6 + (ent.length - 1) * lhE + 4.4, y + 40.5)
 
   // ── Compromiso principal y cifras clave ────────────────────────────────────
-  const xK = ML + 127, hK = 7.5, wP = xK - 9 - ML, lhP = altoLinea(T.it, 1.2)
-  const pr = encaja('compromiso principal', A.principal, wP, 4, F.SERIF, 'italic', T.it)
+  const xK = ML + 127, hK = 7.5, wP = xK - 9 - ML, lhP = altoLinea(A_T.it, 1.2)
+  const pr = encaja('compromiso principal', A.principal, wP, 4, F.SERIF, 'italic', A_T.it)
   relleno(doc, DORADO); doc.rect(ML, y, CW, 0.7, 'F')
-  versalitas(doc, 'Compromiso principal · Tercer año de gobierno', ML, y + 4.9, { tam: T.ver, color: GUINDA, cs: 0.6 })
-  fuente(doc, F.SERIF, 'italic', T.it, TINTA); nuevoCampo()
+  versalitas(doc, `Tercer año de gobierno · MIR ${AGENDA_ANIO}`, ML, y + 4.9, { color: GUINDA })
+  fuente(doc, F.SERIF, 'italic', A_T.it, TINTA); nuevoCampo()
   pr.forEach((l, i) => renglon(doc, l, ML, y + 10.6 + i * lhP, wP, false))
   anota('', A.principal)
   const nPmd = A.items.filter(it => it.d.kick !== 'Eje adicional').length, nAd = A.items.length - nPmd
@@ -1997,10 +2217,10 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   clave.forEach(([v, l], i) => {
     const yk = y + 1.6 + i * hK
     if (i) { trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(xK, yk, W - ML, yk) }
-    fuente(doc, F.SERIF, 'normal', T.cif, GUINDA); doc.text(v, xK, yk + 5.3)
-    const ls = lineasVersalitas(doc, l, W - ML - xEt, T.ver, 0.45)
+    fuente(doc, F.SERIF, 'normal', A_T.cif, GUINDA); doc.text(v, xK, yk + 5.3)
+    const ls = lineasVersalitas(doc, l, W - ML - xEt)
     if (ls.length > 2) throw new Error(`La agenda del tercer año: el rótulo «${l}» no cabe junto a su cifra.`)
-    ls.forEach((t, k) => versalitas(doc, t, xEt, yk + (ls.length > 1 ? 3.4 : 4.8) + k * 2.9, { tam: T.ver, cs: 0.45 }))
+    ls.forEach((t, k) => versalitas(doc, t, xEt, yk + (ls.length > 1 ? 3.4 : 4.8) + k * 2.9))
   })
   trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(xK - 4.5, y + 3, xK - 4.5, y + 1.6 + hK * 3)
   y += Math.max(10.6 + (pr.length - 1) * lhP + 3.8, 1.6 + hK * 3 + 2.2)
@@ -2009,13 +2229,13 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   // Zonas: eje · meta · compromiso · otras metas del año.
   const xR = ML + 2.2, x0 = ML + 8
   const Z = { id: [x0, 22], me: [x0 + 25, 33], co: [x0 + 61, 78], cm: [x0 + 142, W - ML - x0 - 142] }
-  const lhT = altoLinea(T.txt, 1.3), lhV = 2.95, wNum = 8.2
+  const lhT = altoLinea(A_T.txt, 1.3), lhV = 2.95, wNum = 8.2
   const KICK = d => d.kick === 'Eje adicional' ? '' : d.kick.replace('Eje transversal', 'Eje')
   const filas = A.items.map(it => {
-    const nom = encaja(`nombre del eje ${it.d.cod}`, EJE_CORTO[it.d.cod] || it.d.nombre, Z.id[1], 2, F.SANS, 'normal', T.ver)
-    const uni = it.ms[0] ? encaja(`unidad de la meta de ${it.d.cod}`, it.ms[0][2] || it.ms[0][1], Z.me[1], 2, F.SANS, 'bold', T.txt) : []
-    const co = encaja(`compromiso de ${it.d.cod}`, it.txt, Z.co[1], 3, F.SANS, 'normal', T.txt)
-    const cm = it.ms.slice(1).map(m => ({ v: cifraAgenda(metas[m[0]]), ls: encaja(`meta complementaria de ${it.d.cod}`, m[2] || m[1], Z.cm[1] - wNum, 2, F.SANS, 'normal', T.ver) }))
+    const nom = encaja(`nombre del eje ${it.d.cod}`, EJE_CORTO[it.d.cod] || it.d.nombre, Z.id[1], 2, F.SANS, 'normal', A_T.ver)
+    const uni = it.ms[0] ? encaja(`unidad de la meta de ${it.d.cod}`, it.ms[0][2] || it.ms[0][1], Z.me[1], 2, F.SANS, 'bold', A_T.txt) : []
+    const co = encaja(`compromiso de ${it.d.cod}`, it.txt, Z.co[1], 3, F.SANS, 'normal', A_T.txt)
+    const cm = it.ms.slice(1).map(m => ({ v: cifraAgenda(metas[m[0]]), ls: encaja(`meta complementaria de ${it.d.cod}`, m[2] || m[1], Z.cm[1] - wNum, 2, F.SANS, 'normal', A_T.ver) }))
     const hId = 5.4 + nom.length * lhV, hMe = it.ms[0] ? 9 + uni.length * lhT : 0, hCo = co.length * lhT
     const hCm = cm.reduce((t, c) => t + c.ls.length * lhV, 0) + Math.max(0, cm.length - 1) * 1.1
     return { it, nom, uni, co, cm, hId, hMe, hCo, hCm, alto: Math.max(hId, hMe, hCo, hCm) + 2.3 }
@@ -2028,14 +2248,14 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   const extra = Math.min(2.5, (LIMITE - y - total) / Math.max(1, filas.length))
 
   // Cabecera de las zonas.
-  ;[['Eje', Z.id], [`Meta ${AGENDA_ANIO}`, Z.me], ['Compromiso', Z.co], [`También en ${AGENDA_ANIO}`, Z.cm]]
-    .forEach(([t, z]) => versalitas(doc, t, z[0], y + 3, { tam: T.ver, cs: 0.5 }))
+  ;[['Eje', Z.id], [`Meta ${AGENDA_ANIO}`, Z.me], ['Meta programada', Z.co], [`También en ${AGENDA_ANIO}`, Z.cm]]
+    .forEach(([t, z]) => versalitas(doc, t, z[0], y + 3))
   trazo(doc, TINTA); doc.setLineWidth(0.3); doc.line(x0, y + ALTO_CAB - 0.4, W - ML, y + ALTO_CAB - 0.4)
   y += ALTO_CAB
   const yRuta = y + 1.2, puntos = []
 
   for (const tramo of tramos) {
-    versalitas(doc, tramo.rotulo, x0, y + 3.3, { tam: T.ver, color: GUINDA, cs: 0.6 })
+    versalitas(doc, tramo.rotulo, x0, y + 3.3, { color: GUINDA })
     y += ALTO_TRAMO
     for (const f of tramo.filas) {
       const { it } = f, h = f.alto + extra, yc = y + h / 2, tinta = colorTexto(it.col)
@@ -2045,26 +2265,26 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
       let t = yc - f.hId / 2
       const hex = `#${tinta.map(v => v.toString(16).padStart(2, '0')).join('')}`
       const conIcono = it.ag.icono && await dibujarIcono(doc, it.ag.icono, Z.id[0] - 0.4, t, 4.6, hex)
-      if (KICK(it.d)) versalitas(doc, KICK(it.d), Z.id[0] + (conIcono ? 5.7 : 0), t + 3.5, { tam: T.ver, color: tinta, cs: 0.5 })
-      fuente(doc, F.SANS, 'normal', T.ver, SUB)
+      if (KICK(it.d)) versalitas(doc, KICK(it.d), Z.id[0] + (conIcono ? 5.7 : 0), t + 3.5, { color: tinta })
+      fuente(doc, F.SANS, 'normal', A_T.ver, SUB)
       f.nom.forEach((l, k) => doc.text(l, Z.id[0], t + 5.4 + lhV * (k + 0.8)))
       // Meta: la cifra y su unidad debajo.
       if (it.ms[0]) {
         t = yc - f.hMe / 2
-        fuente(doc, F.SERIF, 'normal', T.cif, GUINDA); doc.text(cifraAgenda(metas[it.ms[0][0]]), Z.me[0], t + 5.9)
-        fuente(doc, F.SANS, 'bold', T.txt, TINTA)
+        fuente(doc, F.SERIF, 'normal', A_T.cif, GUINDA); doc.text(cifraAgenda(metas[it.ms[0][0]]), Z.me[0], t + 5.9)
+        fuente(doc, F.SANS, 'bold', A_T.txt, TINTA)
         f.uni.forEach((l, k) => doc.text(l, Z.me[0], t + 9 + lhT * (k + 0.78)))
       }
       // Compromiso.
       t = yc - f.hCo / 2
-      fuente(doc, F.SANS, 'normal', T.txt, CUERPO); nuevoCampo()
+      fuente(doc, F.SANS, 'normal', A_T.txt, CUERPO); nuevoCampo()
       f.co.forEach((l, k) => renglon(doc, l, Z.co[0], t + lhT * (k + 0.78), Z.co[1], false))
       anota(it.d.corto, it.txt)
       // Otras metas del año: cifra en negrita y descriptor.
       t = yc - f.hCm / 2
       f.cm.forEach(c => {
-        fuente(doc, F.SANS, 'bold', T.ver, GUINDA); doc.text(c.v, Z.cm[0] + wNum - 1.6, t + lhV * 0.8, { align: 'right' })
-        fuente(doc, F.SANS, 'normal', T.ver, SUB)
+        fuente(doc, F.SANS, 'bold', A_T.ver, GUINDA); doc.text(c.v, Z.cm[0] + wNum - 1.6, t + lhV * 0.8, { align: 'right' })
+        fuente(doc, F.SANS, 'normal', A_T.ver, SUB)
         c.ls.forEach((l, k) => doc.text(l, Z.cm[0] + wNum, t + lhV * (k + 0.8)))
         t += c.ls.length * lhV + 1.1
       })
@@ -2078,9 +2298,9 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   relleno(doc, DORADO); doc.circle(xR, yRuta, 0.75, 'F'); doc.circle(xR, y, 0.75, 'F')
 
   // ── Cierre ────────────────────────────────────────────────────────────────
-  const cierre = encaja('frase de cierre', AGENDA_CIERRE, W - ML - x0, 1, F.SERIF, 'italic', T.it)
+  const cierre = encaja('frase de cierre', AGENDA_CIERRE.replace('{anio}', AGENDA_ANIO), W - ML - x0, 1, F.SERIF, 'italic', A_T.it)
   relleno(doc, DORADO); doc.rect(x0, y + 3, 22, 0.6, 'F')
-  fuente(doc, F.SERIF, 'italic', T.it, TINTA); doc.text(cierre[0], x0, y + 8.6)
+  fuente(doc, F.SERIF, 'italic', A_T.it, TINTA); doc.text(cierre[0], x0, y + 8.6)
   return page
 }
 
@@ -2110,28 +2330,28 @@ async function agendaTarjetas(doc, ctx, ejesDatos, metas) {
   resumen.forEach(([v, l], i) => {
     const x = ML + i * wr + (i ? 5 : 0)
     if (i) { trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML + i * wr, y + 2.8, ML + i * wr, y + 10.2) }
-    fuente(doc, F.LIGHT, 'normal', 20, GUINDA); doc.text(v, x, y + 9.2)
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, GUINDA); doc.text(v, x, y + 9.2)
     const xl = x + doc.getTextWidth(v) + 2.5
-    const ls = lineasVersalitas(doc, l, ML + (i + 1) * wr - xl - 3, 6.5, 0.4).slice(0, 3)
-    const y0 = y + 7.4 - (ls.length - 1) * 1.5
-    ls.forEach((t, k) => versalitas(doc, t, xl, y0 + k * 3, { tam: 6.5, cs: 0.4 }))
+    const ls = lineasVersalitas(doc, l, ML + (i + 1) * wr - xl - 3).slice(0, 3)
+    const y0 = y + 7.4 - (ls.length - 1) * 1.55
+    ls.forEach((t, k) => versalitas(doc, t, xl, y0 + k * 3.1))
   })
   y += 15.5
 
   // ── Compromiso principal: el año a la izquierda, el texto a la derecha ─────
   const tx = ML + 80, tw = W - ML - 8 - tx
-  let tamH = 12.5, tl
-  for (; ; tamH -= 0.5) {
-    tl = lineas(doc, sinPunto(principal), tw, F.SANS, 'normal', tamH)
-    if (tl.length <= 4 || tamH <= 9.5) break
+  let tamH = T.LOGRO, tl
+  for (const paso of escalones(T.LOGRO, T.CUERPO)) {
+    tamH = paso; tl = lineas(doc, sinPunto(principal), tw, F.SANS, 'normal', tamH)
+    if (tl.length <= 4) break
   }
   const lhH = altoLinea(tamH, 1.4), altoT = tl.length * lhH, hh = Math.max(28, altoT + 11)
   relleno(doc, GUINDA); doc.rect(ML, y, CW, hh, 'F')
   relleno(doc, DORADO); doc.rect(ML, y, 1.6, hh, 'F')
   const yc0 = y + (hh - 22.2) / 2
-  fuente(doc, F.SERIF, 'normal', 34, BLANCO); doc.text(String(AGENDA_ANIO), ML + 9, yc0 + 12)
-  versalitas(doc, 'Tercer año de gobierno', ML + 9, yc0 + 18.5, { tam: 6.8, color: DORADO_CLARO, cs: 0.5 })
-  versalitas(doc, 'Compromiso principal', ML + 9, yc0 + 21.7, { tam: 6.8, color: DORADO_CLARO, cs: 0.5 })
+  fuente(doc, F.SERIF, 'normal', T.PAGINA, BLANCO); doc.text(String(AGENDA_ANIO), ML + 9, yc0 + 12)
+  versalitas(doc, 'Tercer año de gobierno', ML + 9, yc0 + 18.5, { color: DORADO_CLARO })
+  versalitas(doc, 'Compromiso principal', ML + 9, yc0 + 21.7, { color: DORADO_CLARO })
   opacidad(doc, 0.35, () => { trazo(doc, DORADO_CLARO); doc.setLineWidth(0.2); doc.line(tx - 6, y + 6, tx - 6, y + hh - 6) })
   const yt = y + (hh - altoT) / 2 + lhH * 0.72
   // En el borrador, el pendiente va sobre una placa clara para que se lea.
@@ -2145,9 +2365,9 @@ async function agendaTarjetas(doc, ctx, ejesDatos, metas) {
   y += hh + 3.4
 
   // ── Una tarjeta por eje ────────────────────────────────────────────────────
-  const gap = 3.2, cw = (CW - gap * 2) / 3, pad = 4, tw2 = cw - pad * 2, IC = 5, SUP = 3.6, ALTO_CIERRE = 11, TAM_P = 7.2
-  const medir = (it, k) => {
-    const tamC = 24 * k, tamE = 9.4 * k, tamD = Math.max(8, 8.5 * k)
+  const gap = 3.2, cw = (CW - gap * 2) / 3, pad = 4, tw2 = cw - pad * 2, IC = 5, SUP = 3.6, ALTO_CIERRE = 11, TAM_P = T.ROTULO
+  const medir = it => {
+    const tamC = D.CIFRA, tamE = T.CUERPO, tamD = T.TABLA
     const et = it.ms[0] ? lineas(doc, it.ms[0][1], tw2, F.SANS, 'bold', tamE) : []
     const ds = lineas(doc, sinPunto(it.txt), tw2, F.SANS, 'normal', tamD)
     const yC = SUP + IC + 2.2 + (it.ms[0] ? tamC * 0.3528 * 0.74 : 0)
@@ -2156,13 +2376,9 @@ async function agendaTarjetas(doc, ctx, ejesDatos, metas) {
     return { tamC, tamE, tamD, et, ds, yC, alto, pie }
   }
   const disponible = PIE - 2 - y - ALTO_CIERRE
-  let k = 1, med, filas
-  for (; ; k -= 0.01) {
-    med = items.map(it => medir(it, k))
-    filas = []
-    for (let i = 0; i < med.length; i += 3) filas.push(Math.max(34, ...med.slice(i, i + 3).map(m => m.alto)))
-    if (filas.reduce((t, f) => t + f, 0) + gap * (filas.length - 1) <= disponible || k <= 0.9) break
-  }
+  const med = items.map(it => medir(it))
+  let filas = []
+  for (let i = 0; i < med.length; i += 3) filas.push(Math.max(34, ...med.slice(i, i + 3).map(m => m.alto)))
   const libre = disponible - filas.reduce((t, f) => t + f, 0) - gap * (filas.length - 1)
   if (libre > 0 && filas.length) { const extra = Math.min(6, libre / filas.length); filas = filas.map(f => f + extra) }
   const yFila = filas.map((_, f) => y + filas.slice(0, f).reduce((t, v) => t + v + gap, 0))
@@ -2175,18 +2391,18 @@ async function agendaTarjetas(doc, ctx, ejesDatos, metas) {
     // Ícono y rótulo del eje.
     const conIcono = ag.icono && await dibujarIcono(doc, ag.icono, x + pad - 0.4, yy + SUP, IC, '#7B1F2C')
     const corto = EJE_CORTO[d.cod], pmd = d.kick !== 'Eje adicional', maxChip = tw2 - (conIcono ? IC + 2.5 : 0)
-    fuente(doc, F.SANS, 'bold', 6.4)
+    fuente(doc, F.SANS, 'bold', T.ROTULO)
     let chip = pmd && corto ? `${d.kick} · ${corto}` : corto || d.corto
     if (doc.getTextWidth(chip) + 3.6 > maxChip) chip = pmd ? d.kick : chip
     const wc = doc.getTextWidth(chip) + 3.6
     relleno(doc, hexARgb(matiz(d.color, 0.86))); doc.roundedRect(x + cw - pad - wc, yy + SUP + 0.3, wc, 4.4, 1.1, 1.1, 'F')
-    fuente(doc, F.SANS, 'bold', 6.4, col); doc.text(chip, x + cw - pad - wc + 1.8, yy + SUP + 3.4)
+    fuente(doc, F.SANS, 'bold', T.ROTULO, col); doc.text(chip, x + cw - pad - wc + 1.8, yy + SUP + 3.5)
     // Meta protagonista: cifra, «meta 2027» junto al número y su rótulo.
     let ty = yy + m.yC + 2
     if (ms[0]) {
       const v = cifra(metas[ms[0][0]])
       fuente(doc, F.LIGHT, 'normal', m.tamC, GUINDA); doc.text(v, x + pad, yy + m.yC)
-      versalitas(doc, `Meta ${AGENDA_ANIO}`, x + pad + doc.getTextWidth(v) + 2, yy + m.yC, { tam: 5.8, color: SUB, cs: 0.45, estilo: 'normal' })
+      versalitas(doc, `Meta ${AGENDA_ANIO}`, x + pad + doc.getTextWidth(v) + 2, yy + m.yC, { color: SUB, estilo: 'normal' })
       fuente(doc, F.SANS, 'bold', m.tamE, TINTA)
       m.et.forEach((l, j) => doc.text(l, x + pad, ty + altoLinea(m.tamE, 1.2) * (j + 0.8)))
       ty += m.et.length * altoLinea(m.tamE, 1.2)
@@ -2204,7 +2420,7 @@ async function agendaTarjetas(doc, ctx, ejesDatos, metas) {
         const v = cifra(metas[clave])
         fuente(doc, F.SANS, 'bold', TAM_P, GUINDA); doc.text(v, x + pad, yp + j * 3.5)
         const wv = doc.getTextWidth(v) + 1.3
-        ajustar(doc, l, F.SANS, 'normal', TAM_P, tw2 - wv, 6)
+        ajustar(doc, l, F.SANS, 'normal', TAM_P, tw2 - wv, T.ROTULO)
         doc.setTextColor(SUB[0], SUB[1], SUB[2]); doc.text(l, x + pad + wv, yp + j * 3.5)
       })
     }
@@ -2214,7 +2430,7 @@ async function agendaTarjetas(doc, ctx, ejesDatos, metas) {
   // ── Cierre ────────────────────────────────────────────────────────────────
   const yc = Math.min(Math.max(y + 4.5, PIE - 2 - ALTO_CIERRE + 4), PIE - 7)
   relleno(doc, DORADO); doc.rect(ML, yc, 22, 0.6, 'F')
-  fuente(doc, F.SERIF, 'italic', 13, TINTA)
+  fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
   doc.text(`${enLetra.charAt(0).toUpperCase()}${enLetra.slice(1)} compromisos para que el tercer año también se vea en las calles de Apizaco.`, ML, yc + 5.8)
   return page
 }
@@ -2224,23 +2440,23 @@ export function notaMetodologica(doc, ctx, corteLargo) {
   let y = nuevaPagina(doc, ctx, 'Anexo estadístico')
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'Anexo estadístico', 'Cómo se midieron los resultados')
-  const cw = (CW - 10) / 2, x2 = ML + cw + 10, lh = altoLinea(9.5, 1.45)
-  fuente(doc, F.SERIF, 'normal', 15, TINTA)
+  const cw = (CW - 10) / 2, x2 = ML + cw + 10, lh = altoLinea(T.CUERPO, 1.45)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text('Nota metodológica', ML, y); doc.text('Glosario', x2, y)
   let y1 = y + 7
   NOTA_METODOLOGICA.forEach(p => {
-    const ls = lineas(doc, p.replace('{corte}', corteLargo), cw, F.SANS, 'normal', 9.5)
-    fuente(doc, F.SANS, 'normal', 9.5, [58, 46, 48])
+    const ls = lineas(doc, porcentajes(p.replace('{corte}', corteLargo)), cw, F.SANS, 'normal', T.CUERPO)
+    fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
     ls.forEach((l, i) => { renglon(doc, l, ML, y1, cw, i < ls.length - 1); y1 += lh })
     y1 += 3
   })
   let y2 = y + 7
   GLOSARIO.forEach(([t, d]) => {
-    const tt = lineas(doc, t, cw, F.SANS, 'bold', 9.5)
-    fuente(doc, F.SANS, 'bold', 9.5, TINTA)
+    const tt = lineas(doc, t, cw, F.SANS, 'bold', T.CUERPO)
+    fuente(doc, F.SANS, 'bold', T.CUERPO, TINTA)
     tt.forEach(l => { doc.text(l, x2, y2); y2 += lh })
-    const ls = lineas(doc, d, cw, F.SANS, 'normal', 9.5)
-    fuente(doc, F.SANS, 'normal', 9.5, [70, 58, 60])
+    const ls = lineas(doc, d, cw, F.SANS, 'normal', T.CUERPO)
+    fuente(doc, F.SANS, 'normal', T.CUERPO, [70, 58, 60])
     ls.forEach(l => { doc.text(l, x2, y2); y2 += lh })
     y2 += 3
   })
@@ -2248,28 +2464,24 @@ export function notaMetodologica(doc, ctx, corteLargo) {
 }
 
 // ── Colofón y contraportada ──────────────────────────────────────────────────
-export function colofon(doc, ctx, { corteLargo, nLogros }) {
+export function colofon(doc, ctx) {
   nuevaPagina(doc, ctx, 'Colofón')
   const cx = W / 2, eh = 26, ew = eh * RATIO.escudo
   let y = 150
   doc.addImage(ctx.imgs.escudoGuinda.data, 'PNG', cx - ew / 2, y, ew, eh, 'escudoGuinda', 'SLOW')
   y += eh + 9
-  fuente(doc, F.SERIF, 'normal', 15, TINTA)
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text('Segundo Informe de Gobierno', cx, y, { align: 'center' })
-  versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala · Administración 2024 – 2027', cx, y + 6, { tam: 6.8, color: GUINDA, cs: 0.55, align: 'center' })
+  versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala · Administración 2024 – 2027', cx, y + 6, { color: GUINDA, align: 'center' })
   relleno(doc, DORADO); doc.rect(cx - 11, y + 11, 22, 0.6, 'F')
   y += 19
   const hoy = new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
-  const texto = [
-    nLogros > 0 && `Este documento reúne ${nLogros === 1 ? 'un logro' : `${nLogros} logros`} del periodo comprendido entre el ${PERIODO_LARGO.replace(' – ', ' y el ')}, reportados por las áreas municipales con su evidencia.`,
-    `Los indicadores de desempeño corresponden al ejercicio y tienen corte al ${corteLargo}.`,
-    'Integración: Dirección de Planeación y Evaluación, con información registrada en el Sistema de Información Municipal de Avance (SIMA).',
-    `Apizaco, Tlaxcala. Generado el ${hoy}.`,
-  ].filter(Boolean)
-  fuente(doc, F.SANS, 'normal', 9, SUB)
+  // El periodo, el corte y el área integradora van en la página legal.
+  const texto = [`Apizaco, Tlaxcala. Generado el ${hoy}.`]
+  fuente(doc, F.SANS, 'normal', T.CUERPO, SUB)
   texto.forEach(t => {
     const ls = doc.splitTextToSize(t, 120)
-    doc.text(ls, cx, y, { align: 'center' }); y += ls.length * altoLinea(9, 1.45) + 2.5
+    doc.text(ls, cx, y, { align: 'center' }); y += ls.length * altoLinea(T.CUERPO, 1.45) + 2.5
   })
 }
 
@@ -2280,8 +2492,8 @@ export async function contraportada(doc, ctx) {
   marco(doc, DORADO, 10, 0.3)
   const eh = 58, ew = eh * RATIO.escudo
   doc.addImage(ctx.imgs.escudoDorado.data, 'PNG', (W - ew) / 2, 92, ew, eh, 'escudoDorado', 'SLOW')
-  versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala', W / 2, 166, { tam: 8.5, color: DORADO_CLARO, cs: 0.55, align: 'center' })
-  versalitas(doc, 'Administración 2024 – 2027', W / 2, 171.5, { tam: 7, color: [226, 196, 202], cs: 0.8, align: 'center', estilo: 'normal' })
+  versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala', W / 2, 166, { tam: T.CUERPO, color: DORADO_CLARO, align: 'center' })
+  versalitas(doc, 'Administración 2024 – 2027', W / 2, 171.5, { color: [226, 196, 202], align: 'center', estilo: 'normal' })
   const lh = 17
   doc.addImage(ctx.imgs.logoBlanco.data, 'PNG', (W - lh * RATIO.logo) / 2, 236, lh * RATIO.logo, lh, 'logoBlanco', 'FAST')
 }
@@ -2295,7 +2507,7 @@ export function pies(doc, ctx, textoCentro, borrador = false) {
       doc.setPage(p)
       opacidad(doc, 0.08, () => {
         // Centrada en la página: jsPDF gira el texto desde su punto de inicio.
-        fuente(doc, F.SANS, 'bold', 96, [70, 60, 62])
+        fuente(doc, F.SANS, 'bold', D.MARCA, [70, 60, 62])
         const ang = 52 * Math.PI / 180, w = doc.getTextWidth('BORRADOR')
         doc.text('BORRADOR', W / 2 - w / 2 * Math.cos(ang), H / 2 + w / 2 * Math.sin(ang), { angle: 52 })
       })
@@ -2303,10 +2515,10 @@ export function pies(doc, ctx, textoCentro, borrador = false) {
     if (ctx.portadas.has(p)) continue
     doc.setPage(p)
     trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(ML, H - 13, W - ML, H - 13)
-    versalitas(doc, 'H. Ayuntamiento de Apizaco · 2024 – 2027', ML, H - 8.5, { tam: 5.8, cs: 0.6, estilo: 'normal' })
-    fuente(doc, F.SANS, 'normal', 5.8, [160, 150, 150])
+    versalitas(doc, 'H. Ayuntamiento de Apizaco · 2024 – 2027', ML, H - 8.5, { estilo: 'normal' })
+    fuente(doc, F.SANS, 'normal', T.ROTULO, [160, 150, 150])
     doc.text(textoCentro, W / 2, H - 8.5, { align: 'center' })
-    fuente(doc, F.SANS, 'bold', 8.5, GUINDA)
+    fuente(doc, F.SANS, 'bold', T.TABLA, GUINDA)
     doc.text(String(p), W - ML, H - 8.3, { align: 'right' })
   }
 }
