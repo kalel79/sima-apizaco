@@ -1324,8 +1324,8 @@ function altosMarco(bmps, w, { rMax = R_BASE, rMin = R_ALTA, hMax = ALTO_MAX_FOT
   return [Math.min(a, hMax), Math.min(b, hMax)]
 }
 // Pila de fotos en una columna de ancho `w`: cada una con su intervalo.
-function rangoPila(bmps, w) {
-  const rs = bmps.map(b => altosMarco([b], w))
+function rangoPila(bmps, w, opciones) {
+  const rs = bmps.map(b => altosMarco([b], w, opciones))
   const gaps = GUT * Math.max(0, bmps.length - 1)
   return { rs, lo: rs.reduce((t, r) => t + r[0], 0) + gaps, hi: rs.reduce((t, r) => t + r[1], 0) + gaps }
 }
@@ -1371,6 +1371,8 @@ function cierraPagina(doc, ctx, y, ultima = false) {
   if (!ctx.lay) return
   const libre = Math.max(0, PIE - y)
   ctx.lay.paginas.push({ pag: doc.getNumberOfPages(), libre: libre / (PIE - 30), ultima })
+  // Más de 40 mm sin llenar: aviso para Planeación (agregar foto, reordenar).
+  if (!ultima && libre > 40) ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: ctx.ejeActual || '', logro: '—', campo: 'Maquetación', marca: `${Math.round(libre)} mm libres al pie` })
   if (OPC.debug && libre > 1) opacidad(doc, 0.18, () => { relleno(doc, [30, 90, 220]); doc.rect(ML, y, CW, libre, 'F') })
 }
 
@@ -1445,13 +1447,17 @@ function dibujarColumna(doc, ctx, a, c, x, y, col) {
   return y + c.alto
 }
 
-// Párrafo en dos columnas de 3, equilibradas, y las cifras debajo a 6.
-function medirDos(doc, a, conCifras = true) {
+// Párrafo en dos columnas de 3. Las cifras van bajo la columna derecha (la
+// más corta), no en una banda propia: el reparto de renglones las cuenta para
+// que las dos columnas terminen juntas. `texto` sustituye a la descripción.
+function medirDos(doc, a, conCifras = true, texto = a.descripcion) {
   const lhD = altoLinea(T.CUERPO, 1.42)
-  const ls = lineas(doc, a.descripcion, W3, F.SANS, 'normal', T.CUERPO)
-  const nI = Math.ceil(ls.length / 2)
+  const ls = lineas(doc, texto, W3, F.SANS, 'normal', T.CUERPO)
   const cifras = conCifras ? cifrasDe(a) : []
-  return { ls, nI, lhD, cifras, alto: nI * lhD + (cifras.length ? ALTO_CIFRAS + 2 : 0) }
+  const hC = cifras.length ? ALTO_CIFRAS + 3 : 0
+  const nI = Math.min(ls.length, Math.ceil((ls.length + hC / lhD) / 2))
+  const nD = ls.length - nI
+  return { ls, nI, nD, lhD, cifras, hC, alto: Math.max(nI * lhD, nD * lhD + hC) }
 }
 function dibujarDos(doc, ctx, a, m, y, col) {
   fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
@@ -1459,11 +1465,11 @@ function dibujarDos(doc, ctx, a, m, y, col) {
     const der = i >= m.nI
     renglon(doc, l, der ? colX(3) : ML, y + m.lhD * (0.8 + (der ? i - m.nI : i)), W3, i < m.ls.length - 1)
   })
-  if (m.ls.length) registrar(doc, ctx, a, 'texto', ML, y, CW, m.nI * m.lhD)
+  if (m.ls.length) registrar(doc, ctx, a, 'texto', ML, y, m.nD || m.hC ? CW : W3, m.alto)
   if (m.cifras.length) {
-    const yt = y + m.nI * m.lhD + 1
-    trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(ML, yt, W - ML, yt)
-    dibujarCifras(doc, m.cifras, ML, yt, CW, col)
+    const yt = y + m.nD * m.lhD + (m.nD ? 1 : 0)
+    trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(colX(3), yt, W - ML, yt)
+    dibujarCifras(doc, m.cifras, colX(3), yt, W3, col)
   }
   return y + m.alto
 }
@@ -1492,16 +1498,25 @@ function dibujarLado(doc, ctx, a, s, x, y, col) {
   registrar(doc, ctx, a, 'texto', x, y, s.w, s.alto)
 }
 
-// Fila A: columna de texto (3 col.) junto a la pila de fotos (3 col.). La pila
-// toma por lo menos el alto del texto, para que las dos columnas terminen juntas.
+// Fila A: columna de texto (3 col.) junto a la pila de fotos (3 col.).
+// Regla: las fotos nunca rebasan al texto de su fila (a lo más una línea
+// base). Toman el alto del texto, entre su mínimo (16:9) y ese tope; si ni en
+// su mínimo caben junto al texto (texto < 60 % de la pila), la fila queda
+// «desbalanceada» y planBloque solo la usa como último recurso.
 function filaA(c, pila, pie) {
   const ap = altoPie(pie)
-  const hMin = acotar(c.alto - ap, pila.lo, pila.hi)
+  const hi = Math.min(pila.hi, Math.max(pila.lo, c.alto - ap + BASE))
+  const hMin = acotar(c.alto - ap, pila.lo, hi)
   return {
-    min: Math.max(hMin + ap, c.alto), max: Math.max(pila.hi + ap, c.alto),
-    en: obj => { const h = acotar(obj - ap, hMin, pila.hi); return { c, pie, h, hs: altosPila(pila, h), alto: Math.max(h + ap, c.alto) } },
+    min: Math.max(hMin + ap, c.alto), max: Math.max(hi + ap, c.alto),
+    desbalance: c.alto < 0.6 * (pila.lo + ap),
+    en: obj => { const h = acotar(obj - ap, hMin, hi); return { c, pie, h, hs: altosPila(pila, h), alto: Math.max(h + ap, c.alto) } },
   }
 }
+
+// Franjas y fotos junto al texto admiten marcos de hasta 16:9: más bajos que
+// 3:2, para que quepan dos o tres logros por página.
+const R16 = 16 / 9, BAJA = { rMax: R16 }
 
 function planBloque(doc, a, fotos, objetivo = 0) {
   const dg = diagramaDe(a), bmps = fotos.map(f => f.bmp), n = bmps.length
@@ -1509,67 +1524,90 @@ function planBloque(doc, a, fotos, objetivo = 0) {
   const formas = []
 
   if (dg) {
-    // C: título a 6, tarjeta a 4 con los datos al costado, y debajo el texto.
+    // C: título a 6, tarjeta a 4 y, al costado (2 col.), los datos y debajo
+    // la primera foto hasta la base de la tarjeta. Sin foto, el texto empieza
+    // en esa columna y sigue debajo en dos columnas.
     const tit = columnaTexto(doc, a, CW, { meta: false, cuerpo: false, cifras: false })
     const dh = ANCHO_INFOGRAFIA / DIAGRAMA_RATIO
     const lado = medirLado(doc, a, W2)
-    const pieTarjeta = n ? [] : pie(W4)
-    const fila = Math.max(dh + altoPie(pieTarjeta), lado.alto)
-    const base = tit.alto + 1 + fila + BASE
-    const comun = { con: 'C', tit, dh, lado, pieTarjeta, fila }
+    const libreLado = dh - lado.alto - BASE
+    let fotoLado = null
     if (n) {
+      const pl = pie(W2), [lo, hi] = altosMarco([bmps[0]], W2, BAJA), h = Math.min(hi, libreLado - altoPie(pl))
+      if (h >= lo) fotoLado = { h, pie: pl }
+    }
+    const lhD = altoLinea(T.CUERPO, 1.42)
+    let textoLado = null, resto = a.descripcion
+    if (!n) {
+      const ls = lineas(doc, a.descripcion, W2, F.SANS, 'normal', T.CUERPO), k = Math.floor(libreLado / lhD)
+      if (k >= 4) {
+        textoLado = ls.slice(0, k)
+        resto = ls.slice(k).join(' ')
+      }
+    }
+    const altoLado = lado.alto + (fotoLado ? BASE + fotoLado.h + altoPie(fotoLado.pie) : textoLado ? BASE + textoLado.length * lhD : 0)
+    const fila = Math.max(dh, altoLado)
+    const base = tit.alto + 1 + fila + BASE
+    const comun = { con: 'C', tit, dh, lado, fotoLado, textoLado, lhD, fila }
+    const quedan = fotoLado ? bmps.slice(1) : bmps
+    if (quedan.length) {
       const c = columnaTexto(doc, a, W3, { titulo: false, meta: false, cifras: false })
-      const f = filaA(c, rangoPila(bmps, W3), pie(W3))
-      formas.push({ tipo: 'C', pref: n === 2 ? 1 : 0, min: base + f.min, max: base + f.max, plan: obj => { const r = f.en(obj - base); return { ...comun, fA: r, alto: base + r.alto } } })
-      if (n === 2) {
+      const f = filaA(c, rangoPila(quedan, W3, BAJA), fotoLado ? [] : pie(W3))
+      formas.push({ tipo: 'C', pref: f.desbalance ? 4 : quedan.length === 2 ? 1 : 0, min: base + f.min, max: base + f.max, plan: obj => { const r = f.en(obj - base); return { ...comun, fA: r, alto: base + r.alto } } })
+      if (quedan.length === 2) {
         const dos = medirDos(doc, a, false), pieF = pie(CW)
-        const [lo, hi] = altosMarco(bmps, W3), b2 = base + (dos.ls.length ? dos.alto + BASE : 0), ap = altoPie(pieF)
+        const [lo, hi] = altosMarco(quedan, W3, BAJA), b2 = base + (dos.ls.length ? dos.alto + BASE : 0), ap = altoPie(pieF)
         formas.push({ tipo: 'C2', pref: 0, min: b2 + lo + ap, max: b2 + hi + ap, plan: obj => { const h = acotar(obj - b2 - ap, lo, hi); return { ...comun, dos, franja: h, pieF, alto: b2 + h + ap } } })
       }
     } else {
-      const dos = medirDos(doc, a, false), alto = base + dos.alto
+      const dos = medirDos(doc, a, false, resto), alto = base - (dos.ls.length ? 0 : BASE) + dos.alto
       formas.push({ tipo: 'C', pref: 0, min: alto, max: alto, plan: () => ({ ...comun, dos, alto }) })
     }
   } else if (n) {
-    // A: foto y texto, medio y medio.
-    const c = columnaTexto(doc, a, W3), f = filaA(c, rangoPila(bmps, W3), pie(W3))
-    // Con dos fotos manda la franja (B), luego D: dos fotos apiladas junto a
-    // un texto corto dejarían la columna de texto a media altura.
-    formas.push({ tipo: 'A', pref: n === 2 ? 3 : 0, min: f.min, max: f.max, plan: obj => ({ con: 'A', ...f.en(obj) }) })
+    // A: foto y texto, medio y medio; las fotos no rebasan al texto.
+    const c = columnaTexto(doc, a, W3), f = filaA(c, rangoPila(bmps, W3, BAJA), pie(W3))
+    formas.push({ tipo: 'A', pref: f.desbalance ? 4 : n === 2 ? 1 : 0, min: f.min, max: f.max, plan: obj => ({ con: 'A', ...f.en(obj) }) })
     const cab = columnaTexto(doc, a, CW, { cuerpo: false, cifras: false })
-    // B: texto en dos columnas y franja de dos fotos.
+    const pieF = pie(CW), ap = altoPie(pieF)
+    const dos = medirDos(doc, a), base = cab.alto + 1 + dos.alto + BASE
+    // B: texto en dos columnas (cifras bajo la derecha) y, debajo, la franja
+    // de dos fotos de 3 columnas con el mismo alto.
     if (n === 2) {
-      const dos = medirDos(doc, a), pieF = pie(CW), ap = altoPie(pieF)
-      const [lo, hi] = altosMarco(bmps, W3), base = cab.alto + 1 + dos.alto + BASE
+      const [lo, hi] = altosMarco(bmps, W3, BAJA)
       formas.push({ tipo: 'B', pref: 0, min: base + lo + ap, max: base + hi + ap, plan: obj => { const h = acotar(obj - base - ap, lo, hi); return { con: 'B', cab, dos, franja: h, pieF, alto: base + h + ap } } })
     }
-    // D: foto a 6 columnas (de 2:1 a 4:3) y el texto debajo.
-    const [hLo, hHi] = altosMarco([bmps[0]], CW, { rMax: 2, rMin: 4 / 3, hMax: 135 })
+    // D: foto a 6 columnas (de 16:9 a 3:2) y el texto debajo. Solo cuando la
+    // página tiene espacio que los otros módulos no llenan.
+    const [hLo, hHi] = altosMarco([bmps[0]], CW, { rMax: R16, rMin: 1.5, hMax: 125 })
     if (hHi > hLo + 1) {
-      const pieH = pie(CW), base = cab.alto + 1 + altoPie(pieH) + BASE
+      const pieH = pie(CW), bD = cab.alto + 1 + altoPie(pieH) + BASE
       if (n === 1) {
-        const dos = medirDos(doc, a), b1 = base + dos.alto
+        const b1 = bD + dos.alto
         formas.push({ tipo: 'D', pref: 2, min: b1 + hLo, max: b1 + hHi, plan: obj => { const h = acotar(obj - b1, hLo, hHi); return { con: 'D', cab, heroe: h, pieH, dos, alto: b1 + h } } })
       } else {
-        const c = columnaTexto(doc, a, W3, { titulo: false, meta: false }), f = filaA(c, rangoPila([bmps[1]], W3), [])
-        formas.push({ tipo: 'D', pref: 2, min: base + hLo + f.min, max: base + hHi + f.max, plan: obj => {
-          const h = acotar(obj - base - f.min, hLo, hHi), r = f.en(obj - base - h)
-          return { con: 'D', cab, heroe: h, pieH, fA: r, alto: base + h + r.alto }
+        const c2 = columnaTexto(doc, a, W3, { titulo: false, meta: false }), f2 = filaA(c2, rangoPila([bmps[1]], W3, BAJA), [])
+        formas.push({ tipo: 'D', pref: f2.desbalance ? 5 : 2, min: bD + hLo + f2.min, max: bD + hHi + f2.max, plan: obj => {
+          const h = acotar(obj - bD - f2.min, hLo, hHi), r = f2.en(obj - bD - h)
+          return { con: 'D', cab, heroe: h, pieH, fA: r, alto: bD + h + r.alto }
         } })
       }
     }
   }
 
   const altoMax = Math.max(...formas.map(f => f.max))
-  const compacta = [...formas].sort((p, q) => p.min - q.min || p.pref - q.pref)[0]
+  // Compacta: la más baja entre las balanceadas (si hay alguna).
+  const bal = formas.filter(x => x.pref < 4)
+  const compacta = [...(bal.length ? bal : formas)].sort((p, q) => p.min - q.min || p.pref - q.pref)[0]
   let f = compacta
   if (objetivo > 0) {
     const caben = formas.filter(x => x.min <= objetivo + 0.05)
     const llegan = caben.filter(x => x.max >= objetivo - 0.05).sort((p, q) => p.pref - q.pref)
-    f = llegan[0] ?? caben.sort((p, q) => q.max - p.max)[0] ?? compacta
+    // Una forma desbalanceada solo se usa si es la compacta.
+    const buena = llegan.find(x => x.pref < 4 || x === compacta)
+    f = buena ?? caben.filter(x => x.pref < 4 || x === compacta).sort((p, q) => q.max - p.max)[0] ?? compacta
   }
-  const p = f.plan(objetivo > 0 ? objetivo : f.min)
-  return { ...p, tipo: f.tipo, altoMax }
+  const p = f.plan(objetivo > 0 ? Math.max(objetivo, f.min) : f.min)
+  return { ...p, tipo: f.tipo, desbalance: f.pref >= 4, altoMax: Math.max(...formas.filter(x => x.pref < 4 || x === compacta).map(x => x.max)) || altoMax }
 }
 
 // Dibuja el bloque en `y` (ya se comprobó que cabe). Devuelve la Y siguiente.
@@ -1585,9 +1623,10 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
     fs.forEach((f, i) => { ponerFoto(doc, ctx, a, f, px, yf, W3, r.hs[i]); yf += r.hs[i] + GUT })
     if (r.pie.length) pieFoto(doc, r.pie, px, yy + r.h + 4.2)
     dibujarColumna(doc, ctx, a, r.c, tx, yy, col)
+    if (ctx.lay) (ctx.lay.filas ||= []).push({ pag: doc.getNumberOfPages(), id: a.id, texto: r.c.alto, fotos: r.h })
   }
-  const franja = (h, pieF, yy) => {
-    fotos.slice(0, 2).forEach((f, i) => ponerFoto(doc, ctx, a, f, colX(3 * i), yy, W3, h))
+  const franja = (h, pieF, yy, fs) => {
+    fs.forEach((f, i) => ponerFoto(doc, ctx, a, f, colX(3 * i), yy, W3, h))
     if (pieF.length) pieFoto(doc, pieF, ML, yy + h + 4.2)
   }
 
@@ -1596,7 +1635,7 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
   } else if (m.con === 'B') {
     let yy = dibujarColumna(doc, ctx, a, m.cab, ML, y, col) + 1
     yy = dibujarDos(doc, ctx, a, m.dos, yy, col) + BASE
-    franja(m.franja, m.pieF, yy)
+    franja(m.franja, m.pieF, yy, fotos)
   } else if (m.con === 'D') {
     let yy = dibujarColumna(doc, ctx, a, m.cab, ML, y, col) + 1
     ponerFoto(doc, ctx, a, fotos[0], ML, yy, CW, m.heroe)
@@ -1608,13 +1647,23 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
     let yy = dibujarColumna(doc, ctx, a, m.tit, ML, y, col) + 1
     await dibujarDiagrama(doc, diagramaDe(a), ML, yy, ANCHO_INFOGRAFIA, m.dh, aHex(col))
     registrar(doc, ctx, a, 'tarjeta', ML, yy, ANCHO_INFOGRAFIA, m.dh)
-    if (m.pieTarjeta.length) pieFoto(doc, m.pieTarjeta, ML, yy + m.dh + 4.2)
-    dibujarLado(doc, ctx, a, m.lado, colX(4), yy, col)
+    const xl = colX(4)
+    dibujarLado(doc, ctx, a, m.lado, xl, yy, col)
+    let yl = yy + m.lado.alto + BASE
+    if (m.fotoLado) {
+      ponerFoto(doc, ctx, a, fotos[0], xl, yl, W2, m.fotoLado.h)
+      if (m.fotoLado.pie.length) pieFoto(doc, m.fotoLado.pie, xl, yl + m.fotoLado.h + 4.2)
+    } else if (m.textoLado) {
+      fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
+      m.textoLado.forEach((l, i) => texto(doc, l, xl, yl + m.lhD * (0.8 + i)))
+      registrar(doc, ctx, a, 'texto', xl, yl, W2, m.textoLado.length * m.lhD)
+    }
     yy += m.fila + BASE
-    if (m.fA) fila(m.fA, yy, fotos, false)
+    const quedan = m.fotoLado ? fotos.slice(1) : fotos
+    if (m.fA) fila(m.fA, yy, quedan, false)
     else {
       if (m.dos.ls.length) yy = dibujarDos(doc, ctx, a, m.dos, yy, col) + (m.franja ? BASE : 0)
-      if (m.franja) franja(m.franja, m.pieF, yy)
+      if (m.franja) franja(m.franja, m.pieF, yy, quedan)
     }
   }
   return y + m.alto
@@ -1755,9 +1804,16 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral,
 export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques = [], textos = {} } = {}) {
   const col = hexARgb(d.color)
   const seccion = `${d.corto} · Logros`
+  ctx.ejeActual = d.corto
   const fotosDe = a => (fotosPorAccion.get(a.id) || []).slice(0, FOTOS_INFORME)
   const destacada = a => fotosDe(a).length > 0 || !!diagramaDe(a)
-  const principal = acciones.find(a => a.destacado_eje)
+  // Todos los ejes abren igual: si Planeación no marcó un logro destacado, se
+  // toma el primer logro con foto del primer bloque (y se anota en pendientes).
+  let principal = acciones.find(a => a.destacado_eje)
+  if (!principal) {
+    principal = bloquesDe(acciones, bloques).flatMap(g => g.filas).find(a => fotosDe(a).length)
+    if (principal) ctx.pendientes?.push({ pag: doc.getNumberOfPages() + 1, eje: d.corto, logro: sinPunto(principal.accion), campo: 'Logro destacado', marca: 'Sin logro destacado marcado: se tomó el primero con foto' })
+  }
   const resto = acciones.filter(a => a !== principal)
   const grupos = bloquesDe(resto, bloques)
   let y = nuevaPagina(doc, ctx, seccion, col)
@@ -1887,7 +1943,7 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
         yy += ALTO_BREVE
       } else if (it.cierre) {
         // La frase de cierre del eje se ancla al pie de su página.
-        if (ultima) yy = Math.max(yy, PIE - it.alto)
+        if (ultima) yy = PIE - it.alto
         relleno(doc, DORADO); doc.rect(ML, yy + 2, 22, 0.6, 'F')
         fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
         it.cierre.forEach((l, k) => doc.text(l, ML, yy + 8 + k * LH_CIERRE))
@@ -1963,7 +2019,8 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   if (textos.cierre) {
     const tc = lineas(doc, textos.cierre, CW, F.SERIF, 'italic', T.LOGRO)
     const alto = 8 + tc.length * LH_CIERRE + 5
-    if (libre() < alto && buf.some(x => x.a)) cierra()
+    // La separación tras el último logro no se dibuja: la frase puede ocuparla.
+    if (libre() + SEP_LOGROS < alto && buf.some(x => x.a)) cierra()
     buf.push({ cierre: tc, alto, h: alto }); usado += alto
   }
   if (buf.length || !paginas.length) cierra()
@@ -1998,7 +2055,10 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
       }
       const nueva = [...pasa, ...sigue]
       if (altoDe(nueva) > PIE - pg.y0) break
-      if (!queda.some(it => it.a) || altoDe(queda) / (PIE - prev.y0) < OCUPA_MIN) break
+      // La anterior no se queda con un solo logro: crecería hasta llenar la
+      // página con un logro aislado (fotos enormes junto a un texto corto).
+      // (Excepción: una página que solo tendría la frase de cierre.)
+      if ((queda.filter(it => it.a).length < 2 && pg.items.some(it => it.a)) || altoDe(queda) / (PIE - prev.y0) < OCUPA_MIN) break
       prev.items = queda; pg.items = nueva
     }
   }
@@ -2035,7 +2095,8 @@ export function pendientesCaptura(doc, ctx, continuidad = []) {
   y = apertura(doc, y + 4, 'Solo en el borrador', 'Pendientes de captura')
   if (filas.length) {
     fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
-    doc.text(`${filas.length} textos de plantilla entre corchetes. La versión final no se genera mientras existan.`, ML, y - 3)
+    const nCorchetes = filas.filter(f => /^\[/.test(String(f.marca))).length, nAvisos = filas.length - nCorchetes
+    doc.text(`${nCorchetes} textos de plantilla entre corchetes. La versión final no se genera mientras existan.${nAvisos ? ` Además, ${nAvisos} avisos de maquetación y captura.` : ''}`, ML, y - 3)
     tabla(doc, ctx, 'Pendientes de captura', GUINDA, {
       startY: y + 2,
       head: [['Pág.', 'Eje', 'Logro', 'Campo', 'Pendiente']],
@@ -2086,6 +2147,12 @@ export function revisarMaquetacion(ctx) {
   const medidas = [W2, ...MEDIDAS_TEXTO]
   lay.rects.filter(r => r.tipo === 'texto' && !medidas.some(m => Math.abs(r.w - m) < 0.5))
     .forEach(r => avisos.push(`p. ${r.pag} · logro ${r.id}: texto de ${r.w.toFixed(1)} mm fuera de la retícula`))
+  ;(lay.filas || []).filter(f => f.texto < 0.6 * f.fotos)
+    .forEach(f => avisos.push(`p. ${f.pag} · logro ${f.id}: el texto mide ${Math.round(f.texto)} mm junto a ${Math.round(f.fotos)} mm de fotos`))
+  const porPag = {}
+  lay.rects.filter(r => r.tipo === 'bloque').forEach(r => { porPag[r.pag] = (porPag[r.pag] || 0) + 1 })
+  const unLogro = Object.entries(porPag).filter(([, k]) => k === 1).map(([p]) => +p)
+  if (unLogro.length) avisos.push(`${unLogro.length} páginas con un solo logro (${unLogro.slice(0, 12).join(', ')}${unLogro.length > 12 ? '…' : ''})`)
   ;(lay.fotos || []).filter(f => f.modo === 'recorte alto')
     .forEach(f => avisos.push(`p. ${f.pag} · ${f.titulo || f.id}: foto recortada ${f.recorte} % (revisar su punto focal o cambiarla)`))
   const fotos = lay.rects.filter(r => r.tipo === 'foto')
