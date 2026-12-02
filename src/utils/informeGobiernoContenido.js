@@ -79,9 +79,11 @@ export const GABINETE = [
   ['Rastro Municipal', 'Gerardo Moreno Márquez'],
 ]
 
-// Un texto entre [corchetes] es un marcador por capturar: se resalta en el
-// borrador, se lista en «Pendientes de captura» e impide la versión final.
-export const MARCA_FUNDAMENTO = '[FUNDAMENTO: artículo y fracción]'
+// Fundamento del Informe: Ley Municipal del Estado de Tlaxcala y Código
+// Financiero para el Estado de Tlaxcala y sus Municipios.
+// (Un texto entre [corchetes] es un marcador por capturar: se resalta en el
+// borrador, se lista en «Pendientes de captura» e impide la versión final.)
+export const FUNDAMENTO = 'Ley Municipal del Estado de Tlaxcala, artículo 41, fracción XXI; Código Financiero para el Estado de Tlaxcala y sus Municipios, artículo 254'
 
 // Página legal (después de la portada): datos de identificación del documento.
 // `{periodo}`, `{corte}` y `{logros}` se sustituyen al generar el Informe.
@@ -93,7 +95,7 @@ export const LEGAL = {
     ['Presenta', 'Javier Rivera Bonilla, Presidente Municipal'],
     ['Periodo que se informa', '{periodo}'],
     ['Fecha de corte', 'Indicadores de desempeño con corte al {corte}'],
-    ['Fundamento', `Ley Municipal del Estado de Tlaxcala, ${MARCA_FUNDAMENTO}`],
+    ['Fundamento', FUNDAMENTO],
     ['Contenido', '{logros} del periodo, reportados por las áreas municipales con su evidencia'],
     ['Integración', 'Dirección de Planeación y Evaluación, con información registrada en el Sistema de Información Municipal de Avance (SIMA)'],
   ],
@@ -107,7 +109,7 @@ export const FUENTES_LOGRO = [
 ]
 
 export const PRESENTACION_PARRAFOS = [
-  'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento con lo dispuesto por la Ley Municipal del Estado de Tlaxcala ([FUNDAMENTO: artículo y fracción]), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
+  'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento con lo dispuesto por la Ley Municipal del Estado de Tlaxcala (artículo 41, fracción XXI) y el Código Financiero para el Estado de Tlaxcala y sus Municipios (artículo 254), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
   'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los Ejes Estratégicos del Plan Municipal de Desarrollo 2024-2027, que guían la política pública local:',
 ]
 export const PRESENTACION_EJES = [
