@@ -182,8 +182,9 @@ export const GLOSARIO = [
 // · Un texto entre [corchetes] es un pendiente: se resalta en el borrador e
 //   impide la versión final.
 export const AGENDA_ANIO = 2027
+// 'v3' = tablero (banda guinda y una tarjeta por eje en la retícula);
 // 'v2' = hoja de ruta (renglones sobre una línea); 'v1' = mosaico de tarjetas.
-export const AGENDA_DISENO = 'v2'
+export const AGENDA_DISENO = 'v3'
 export const AGENDA_ENTRADILLA = 'La Matriz de Indicadores para Resultados (MIR) {anio} programa las metas del tercer año de la administración. Esta página presenta {metas} de ellas, a cargo de {areas} áreas municipales, con una meta principal por eje.'
 export const AGENDA_PRINCIPAL = 'El cumplimiento de las {metas} metas de esta agenda se evaluará con los indicadores de la MIR {anio} y se informará en el Tercer Informe de Gobierno.'
 export const AGENDA_CIERRE = 'Las metas completas del ejercicio {anio} constan en la MIR aprobada.'

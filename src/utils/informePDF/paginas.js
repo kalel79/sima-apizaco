@@ -2372,8 +2372,8 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
 // ── La agenda del tercer año ─────────────────────────────────────────────────
 // Cierra los capítulos de los ejes: los compromisos del año siguiente y sus
 // metas de la MIR, cuyo número llega de SIMA en `metas` ({ clave: meta anual }).
-// Dos diseños con los mismos datos (AGENDA_DISENO): 'v2', hoja de ruta, y
-// 'v1', mosaico de tarjetas como «Los logros del año».
+// Tres diseños con los mismos datos (AGENDA_DISENO): 'v3', tablero de
+// tarjetas por eje; 'v2', hoja de ruta; 'v1', mosaico como «Los logros del año».
 const cifraAgenda = v => Number(v).toLocaleString('es-MX', { maximumFractionDigits: 2 })
 const esPendiente = t => /\[[^\]]{1,60}\]/.test(String(t))
 
@@ -2400,7 +2400,8 @@ function datosAgenda(ejesDatos, metas) {
 }
 
 export async function agendaTercerAnio(doc, ctx, ejesDatos, metas = {}) {
-  return AGENDA_DISENO === 'v1' ? agendaTarjetas(doc, ctx, ejesDatos, metas) : agendaRuta(doc, ctx, ejesDatos, metas)
+  if (AGENDA_DISENO === 'v1') return agendaTarjetas(doc, ctx, ejesDatos, metas)
+  return AGENDA_DISENO === 'v2' ? agendaRuta(doc, ctx, ejesDatos, metas) : agendaTablero(doc, ctx, ejesDatos, metas)
 }
 
 // Color del eje apto para texto sobre blanco: se oscurece hasta cumplir el
@@ -2554,6 +2555,154 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   const cierre = encaja('frase de cierre', AGENDA_CIERRE.replace('{anio}', AGENDA_ANIO), W - ML - x0, 1, F.SERIF, 'italic', A_T.it)
   relleno(doc, DORADO); doc.rect(x0, y + 3, 22, 0.6, 'F')
   fuente(doc, F.SERIF, 'italic', A_T.it, TINTA); doc.text(cierre[0], x0, y + 8.6)
+  return page
+}
+
+// v3 · Tablero: banda guinda a todo el ancho (como las páginas del Cabildo)
+// con el título, la entradilla y las cifras clave; debajo, una tarjeta por eje
+// en la retícula (3 × 2 columnas), todas con la misma anatomía: filete del
+// color del eje, ícono y eje, la meta principal en cifra grande (versión de
+// cifras alineadas, legible), su unidad, el compromiso y las otras metas del
+// año. Las tarjetas de una fila miden lo mismo; el sobrante se reparte entre
+// filas. Cierra el compromiso de evaluación y la nota de la MIR.
+async function agendaTablero(doc, ctx, ejesDatos, metas) {
+  const SECCION = 'La agenda del tercer año'
+  const A = datosAgenda(ejesDatos, metas)
+  const CUERPO = [58, 46, 48], FONDO = [248, 244, 242]
+  nuevaPagina(doc, ctx, SECCION)
+  const page = doc.getNumberOfPages()
+  const anota = (eje, t) => { if (esPendiente(t) && ctx.pendientes) ctx.pendientes.push({ pag: page, eje, logro: SECCION, campo: 'Compromiso', marca: (String(t).match(/\[[^\]]{1,60}\]/) || [''])[0] }) }
+  const encaja = (nombre, txt, ancho, max, fam, estilo, tam) => {
+    const ls = lineas(doc, txt, ancho, fam, estilo, tam)
+    if (ls.length > max) throw new Error(`La agenda del tercer año: «${nombre}» ocupa ${ls.length} renglones y solo caben ${max}. Hay que acortar el texto.`)
+    return ls
+  }
+
+  // ── Banda de apertura ──────────────────────────────────────────────────────
+  const yB = 20.5, xC = colX(4), wC = W2
+  const lhE = altoLinea(T.CUERPO, 1.42)
+  const ent = encaja('entradilla', A.entradilla, W4 - 4, 5, F.SANS, 'normal', T.CUERPO)
+  const clave = [
+    [cifraAgenda(A.metas), `metas programadas en la MIR ${AGENDA_ANIO}`],
+    [String(A.items.length), 'ejes de gobierno con meta'],
+    [cifraAgenda(A.areas), 'áreas municipales responsables'],
+  ]
+  const hClave = 10
+  const yCont = yB + 28
+  const hB = Math.max(yCont + (ent.length - 1) * lhE + 2, yCont - 5 + clave.length * hClave) - yB + 5
+  relleno(doc, GUINDA); doc.rect(0, yB, W, hB, 'F')
+  versalitas(doc, `La agenda del tercer año · MIR ${AGENDA_ANIO}`, ML, yB + 9, { color: DORADO_CLARO })
+  const tit = encaja('título', `Metas programadas para ${AGENDA_ANIO}`, CW, 1, F.SERIF, 'normal', T.PAGINA)
+  fuente(doc, F.SERIF, 'normal', T.PAGINA, BLANCO); doc.text(tit[0], ML, yB + 18)
+  relleno(doc, DORADO); doc.rect(ML, yB + 21.2, 22, 0.8, 'F')
+  fuente(doc, F.SANS, 'normal', T.CUERPO, [244, 230, 232]); nuevoCampo()
+  ent.forEach((l, i) => texto(doc, l, ML, yCont + i * lhE))
+  anota('', A.entradilla)
+  // Cifras clave en la columna derecha (2 col.), con filete dorado a la izquierda.
+  relleno(doc, DORADO); doc.rect(xC - GUT / 2, yCont - 5, 0.5, clave.length * hClave - 2, 'F')
+  clave.forEach(([v, l], i) => {
+    const yk = yCont - 5 + i * hClave
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, BLANCO); doc.text(v, xC + 1, yk + 5.6)
+    const xl = xC + 1 + doc.getTextWidth(v) + 2.5
+    const ls = lineasVersalitas(doc, l, W - ML - xl).slice(0, 2)
+    ls.forEach((t, k) => versalitas(doc, t, xl, yk + (ls.length > 1 ? 3 : 4.6) + k * 2.9, { color: DORADO_CLARO }))
+  })
+  let y = yB + hB + 5
+
+  // ── Tarjetas ───────────────────────────────────────────────────────────────
+  const PAD = 3, wI = W2 - PAD * 2, lhT = altoLinea(T.TABLA, 1.3), lhR = 2.9
+  const RAMO = d => d.kick
+  const tarjetas = A.items.map(it => {
+    const m0 = it.ms[0]
+    const nom = encaja(`nombre del eje ${it.d.cod}`, EJE_CORTO[it.d.cod] || it.d.nombre, wI - 6, 1, F.SANS, 'bold', T.TABLA)
+    // La unidad va junto a la cifra si cabe; si no, debajo.
+    let uni = [], enLinea = false
+    if (m0) {
+      fuente(doc, F.LIGHT, 'normal', D.CIFRA)
+      const wv = doc.getTextWidth(cifraAgenda(metas[m0[0]])) + 2
+      const u = m0[2] || m0[1]
+      const l1 = lineas(doc, u, wI - wv, F.SANS, 'bold', T.TABLA)
+      enLinea = l1.length <= 2
+      uni = enLinea ? l1 : encaja(`unidad de la meta de ${it.d.cod}`, u, wI, 2, F.SANS, 'bold', T.TABLA)
+      uni.wv = wv
+    }
+    const co = encaja(`compromiso de ${it.d.cod}`, it.txt, wI, 5, F.SANS, 'normal', T.TABLA)
+    fuente(doc, F.SANS, 'bold', T.PIE)
+    const otras = it.ms.slice(1).map(m => {
+      const v = cifraAgenda(metas[m[0]]), wv = doc.getTextWidth(v) + 1.4
+      return { v, wv, ls: encaja(`meta complementaria de ${it.d.cod}`, m[2] || m[1], wI - wv, 2, F.SANS, 'normal', T.PIE) }
+    })
+    const hCab = 7.2
+    const hCifra = m0 ? (enLinea ? 9.5 : 9.5 + uni.length * lhT) : 0
+    const hCo = co.length * lhT
+    const hOtras = otras.length ? 2.6 + otras.reduce((t, o) => t + o.ls.length * lhR + 0.5, 0) : 0
+    return { it, m0, nom, uni, enLinea, co, otras, hCab, hCifra, hCo, hOtras, alto: 1.2 + PAD + hCab + 1.5 + hCifra + 1.5 + hCo + hOtras + PAD }
+  })
+  const filas = []
+  for (let i = 0; i < tarjetas.length; i += 3) filas.push(tarjetas.slice(i, i + 3))
+  // Cierre: compromiso de evaluación y nota.
+  const lhC = altoLinea(T.LOGRO, 1.3)
+  const pr = encaja('compromiso principal', A.principal, CW, 2, F.SERIF, 'italic', T.LOGRO)
+  const nota = AGENDA_CIERRE.replace('{anio}', AGENDA_ANIO)
+  const hCierre = 4 + pr.length * lhC + 4
+  const altos = filas.map(f => Math.max(...f.map(t => t.alto)))
+  const libre = PIE - y - hCierre - GUT - altos.reduce((t, h) => t + h, 0) - GUT * (filas.length - 1)
+  if (libre < -0.05) throw new Error(`La agenda del tercer año no cabe en una página: sobran ${(-libre).toFixed(1)} mm. Hay que acortar textos o quitar una meta.`)
+  const extra = Math.min(12, libre / filas.length)
+  for (const [k, fila] of filas.entries()) {
+    const h = altos[k] + extra, hOtrasFila = Math.max(...fila.map(t => t.hOtras))
+    for (const [c, t] of fila.entries()) {
+      const { it } = t, x = colX(2 * c), tinta = colorTexto(it.col), hex = aHex(tinta)
+      relleno(doc, FONDO); doc.rect(x, y, W2, h, 'F')
+      registrar(doc, ctx, { id: it.d.cod }, 'tarjeta', x, y, W2, h)
+      relleno(doc, it.col); doc.rect(x, y, W2, 1.2, 'F')
+      let yy = y + 1.2 + PAD
+      // Ícono, rótulo del eje y nombre breve.
+      const conIcono = it.ag.icono && await dibujarIcono(doc, it.ag.icono, x + PAD - 0.3, yy + 0.4, 5, hex)
+      const xt = x + PAD + (conIcono ? 6.6 : 0)
+      versalitas(doc, RAMO(it.d), xt, yy + 2.3, { color: tinta })
+      fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); doc.text(t.nom[0], xt, yy + 6.2)
+      yy += t.hCab + 1.5
+      // Meta principal: cifra grande y su unidad (al lado o debajo).
+      if (t.m0) {
+        fuente(doc, F.LIGHT, 'normal', D.CIFRA, tinta)
+        doc.text(cifraAgenda(metas[t.m0[0]]), x + PAD, yy + 7.6)
+        fuente(doc, F.SANS, 'bold', T.TABLA, TINTA)
+        if (t.enLinea) t.uni.forEach((l, i) => doc.text(l, x + PAD + t.uni.wv, yy + 7.6 - (t.uni.length - 1 - i) * lhT))
+        else t.uni.forEach((l, i) => doc.text(l, x + PAD, yy + 9.5 + lhT * (i + 0.75)))
+        yy += t.hCifra + 1.5
+      }
+      // Compromiso.
+      fuente(doc, F.SANS, 'normal', T.TABLA, CUERPO); nuevoCampo()
+      t.co.forEach((l, i) => texto(doc, l, x + PAD, yy + lhT * (i + 0.75)))
+      anota(it.d.corto, it.txt)
+      yy += t.hCo
+      // Otras metas del año, al pie de la tarjeta: sus filetes coinciden en
+      // toda la fila.
+      if (t.otras.length) {
+        yy = y + h - PAD - hOtrasFila + 1
+        trazo(doc, [222, 212, 210]); doc.setLineWidth(0.2); doc.line(x + PAD, yy, x + W2 - PAD, yy)
+        yy += 1.6
+        t.otras.forEach(o => {
+          fuente(doc, F.SANS, 'bold', T.PIE, tinta); doc.text(o.v, x + PAD, yy + lhR * 0.8)
+          fuente(doc, F.SANS, 'normal', T.PIE, SUB)
+          o.ls.forEach((l, i) => doc.text(l, x + PAD + o.wv, yy + lhR * (i + 0.8)))
+          yy += o.ls.length * lhR + 0.5
+        })
+      }
+    }
+    y += h + GUT
+  }
+  y -= GUT
+
+  // ── Cierre ─────────────────────────────────────────────────────────────────
+  y = PIE - hCierre
+  relleno(doc, DORADO); doc.rect(ML, y + 1.5, 22, 0.6, 'F')
+  fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA); nuevoCampo()
+  pr.forEach((l, i) => texto(doc, l, ML, y + 5.8 + i * lhC))
+  anota('', A.principal)
+  fuente(doc, F.SANS, 'normal', T.PIE, SUB)
+  doc.text(nota, ML, y + 5.8 + pr.length * lhC + 0.6)
   return page
 }
 
