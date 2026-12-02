@@ -255,3 +255,24 @@ export const agendaPendientes = () => [
   ...[AGENDA_ENTRADILLA, AGENDA_PRINCIPAL].filter(t => ES_PLANTILLA.test(t)).map(t => ({ cod: '', marca: t })),
   ...Object.entries(AGENDA_EJES).filter(([, e]) => ES_PLANTILLA.test(e.compromiso)).map(([cod, e]) => ({ cod, marca: e.compromiso })),
 ]
+
+// ── Hacienda municipal: ingresos propios ─────────────────────────────────────
+// Hoja «Ingresos sin participaciones» (2 dic 2026). `meses`: periodo del
+// Informe (sep 2025 – ago 2026); `periodos`: total de cada año de la hoja
+// (2026 = suma de los doce meses). Montos en pesos con centavos; el PDF los
+// publica en pesos cerrados o en millones.
+export const INGRESOS_PROPIOS = {
+  meses: [
+    ['Sep', 2025, 9601438.14], ['Oct', 2025, 9288035.87], ['Nov', 2025, 11260623.28], ['Dic', 2025, 22982141.22],
+    ['Ene', 2026, 16204448.21], ['Feb', 2026, 12869766.42], ['Mar', 2026, 21302655.35], ['Abr', 2026, 14443165.05],
+    ['May', 2026, 18756437.17], ['Jun', 2026, 10546842.57], ['Jul', 2026, 13089870.85], ['Ago', 2026, 8793327.12],
+  ],
+  periodos: [[2024, 104974856.93], [2025, 131569974.55], [2026, 169138751.25]],
+  // {total}, {crecimiento}, {dosAnios}, {maximo}, {mesMaximo}, {segundo},
+  // {mesSegundo} y {promedio} se calculan al generar el Informe.
+  textos: [
+    'Entre septiembre de 2025 y agosto de 2026, el Ayuntamiento de Apizaco obtuvo {total} de ingresos propios, sin contar las participaciones federales y estatales. Es la cifra más alta de los tres últimos años: {crecimiento} más que en 2025 y {dosAnios} más que en 2024.',
+    'Más recursos propios dan al municipio mayor capacidad para sostener los servicios públicos, la obra y los programas sociales con menor dependencia de las transferencias. {mesMaximo} y {mesSegundo} concentraron la mayor recaudación del periodo, con {maximo} y {segundo}; el promedio mensual fue de {promedio}.',
+  ],
+  nota: 'Ingresos propios: ingresos del municipio sin participaciones. Cada año corresponde al periodo de septiembre a agosto. Fuente: Tesorería Municipal.',
+}
