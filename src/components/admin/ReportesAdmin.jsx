@@ -27,6 +27,7 @@ import { Button } from '../ui.jsx'
 // reporte desde el padre (instancia única de useDatosReporte).
 export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoading, rError, cargar, mesActual, anioActual, periodoLabel }) {
   const [genStatus, setGenStatus] = useState(null)
+  const [avance, setAvance] = useState('') // en qué paso va el Informe de Gobierno
   const [revInforme, setRevInforme] = useState(null) // { datos, rev } tras la revisión previa
   const [anioArbol, setAnioArbol] = useState(2026)
   const [cierres, setCierres] = useState([])
@@ -140,6 +141,13 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
     }
   }
 
+  // Una consulta a SIMA que no responde en 90 s se corta con un error claro,
+  // en lugar de dejar el botón en «Generando…» sin fin.
+  const conLimite = (promesa, que, ms = 90000) => Promise.race([
+    promesa,
+    new Promise((_, rej) => setTimeout(() => rej(new Error(`SIMA no respondió a tiempo en ${que}. Revisa la conexión a internet e inténtalo de nuevo.`)), ms)),
+  ])
+
   const errorInforme = e => 'error:' + (esErrorDeChunk(e)
     ? 'Hay una versión nueva de SIMA. Cierra y vuelve a abrir la app (o recarga la página) e inténtalo de nuevo.'
     : e.message)
@@ -152,30 +160,37 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
   // Paso 1: reúne los datos del Informe y muestra la revisión previa.
   async function handleInformeGobierno() {
     setGenStatus('cargando'); cerrarRevision()
+    setAvance('Consultando los datos del Informe en SIMA…')
     try {
-      const [pmdVivo, claves, informe, catalogo, progDe, metasAgenda] = await Promise.all([
+      const [pmdVivo, claves, informe, catalogo, progDe, metasAgenda] = await conLimite(Promise.all([
         getComparativoPMD(),
         getClavesIndicadores(),
         getInformeActual(),
         getEjesCatalogo(),
         getProgramaPorIndicador(),
         getMetasAgenda(AGENDA_ANIO, AGENDA_CLAVES),
-      ])
+      ]), 'la consulta de los datos del Informe')
       // Los indicadores del anexo se acumulan al cierre del periodo del Informe
       // (no al mes activo de SIMA) y desde el catálogo completo del ejercicio,
       // para que también aparezcan los que no tienen captura.
       const corte = corteInforme(informe, anioActual, mesActual)
       const { ejes: ejesCorte, indicadoresPorEje: indsCorte } =
-        indicadoresAlCorte(await getMetasResultados(corte.anio), catalogo, claves, corte.mes)
+        indicadoresAlCorte(await conLimite(getMetasResultados(corte.anio), 'la consulta de los indicadores'), catalogo, claves, corte.mes)
       const pmdProgramas = programasAlCorte(pmdVivo, indsCorte, progDe)
-      const acciones = informe ? await getAccionesInforme(informe.id, { soloIncluidas: true }) : []
-      const fotosPorAccion = await descargarFotosAcciones(acciones.map(a => a.id))
-      const [bloques, textosEje, fichasCabildo] = informe ? await Promise.all([getBloquesInforme(informe.id), getTextosEjeInforme(informe.id), getFichasCabildo(informe.id)]) : [[], {}, []]
+      const acciones = informe ? await conLimite(getAccionesInforme(informe.id, { soloIncluidas: true }), 'la consulta de los logros') : []
+      setAvance('Preparando la descarga de las fotografías…')
+      const fotosPorAccion = await descargarFotosAcciones(acciones.map(a => a.id), {
+        alAvance: (n, total) => setAvance(`Descargando fotografías: ${n.toLocaleString('es-MX')} de ${total.toLocaleString('es-MX')}`),
+      })
+      setAvance('Revisando los datos…')
+      const [bloques, textosEje, fichasCabildo] = informe ? await conLimite(Promise.all([getBloquesInforme(informe.id), getTextosEjeInforme(informe.id), getFichasCabildo(informe.id)]), 'la consulta de los bloques y fichas') : [[], {}, []]
       const datos = { ejes: ejesCorte, indicadoresPorEje: indsCorte, pmdProgramas, acciones, catalogo, fotosPorAccion, corte, metasAgenda, bloques, textosEje, progDe, fichasCabildo }
       setRevInforme({ datos, rev: revisarInforme({ acciones, fotosPorAccion, ejes: ejesCorte, indicadoresPorEje: indsCorte, agenda: agendaPendientes() }) })
       setGenStatus(null)
     } catch (e) {
       setGenStatus(errorInforme(e))
+    } finally {
+      setAvance('')
     }
   }
 
@@ -187,10 +202,13 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
       const mod = await import('../../utils/informeGobierno')
       // Sin módulo = chunk de un deploy anterior; recargaVersion ya está recargando.
       if (!mod) { setGenStatus('error:SIMA se actualizó. Recargando… vuelve a tocar el botón.'); return }
-      await mod.generarInformeGobierno({ ...revInforme.datos, versionFinal: !borrador })
+      setAvance('Armando el PDF…')
+      await mod.generarInformeGobierno({ ...revInforme.datos, versionFinal: !borrador, alAvance: setAvance })
       setGenStatus('ok')
     } catch (e) {
       setGenStatus(errorInforme(e))
+    } finally {
+      setAvance('')
     }
   }
 
@@ -300,6 +318,9 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
         <Button variant="doradoOsc" icon={Landmark} loading={genStatus === 'cargando'} disabled={rLoading} onClick={handleInformeGobierno}>
           Descargar Informe de Gobierno
         </Button>
+        {avance && genStatus === 'cargando' && (
+          <div style={{ fontSize: '0.72rem', color: C.doradoLight, marginTop: '0.45rem' }}>{avance}</div>
+        )}
         {revInforme && (
           <RevisionInforme rev={revInforme.rev} ocupado={genStatus === 'cargando'}
             onBorrador={() => descargarInforme(true)} onFinal={() => descargarInforme(false)}

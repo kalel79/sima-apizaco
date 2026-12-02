@@ -226,17 +226,24 @@ function imagenDe(blob) {
 // Para el PDF: baja las fotos de las acciones, agrupadas por acción y en su
 // orden, de a pocas a la vez. Una foto que no baja se omite, no tumba el Informe.
 const DESCARGAS_A_LA_VEZ = 6
-export async function descargarFotosAcciones(accionIds) {
+// Una foto que no termina de bajar en este tiempo se omite: antes, una
+// conexión colgada dejaba el botón en «Generando…» para siempre.
+const LIMITE_FOTO_MS = 30000
+// `alAvance(n, total)`: avisa cuántas fotos van (bajadas u omitidas).
+export async function descargarFotosAcciones(accionIds, { alAvance } = {}) {
   const fotos = await getFotosAcciones(accionIds)
   if (!fotos.length) return new Map()
   const urls = await urlsFotos(fotos.map(f => f.storage_path))
   const porAccion = new Map()
-  let siguiente = 0
+  let siguiente = 0, listas = 0
+  alAvance?.(0, fotos.length)
   async function trabajador() {
     while (siguiente < fotos.length) {
       const f = fotos[siguiente++]
+      const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), LIMITE_FOTO_MS)
       try {
-        const resp = await fetch(urls[f.storage_path])
+        if (!urls[f.storage_path]) continue
+        const resp = await fetch(urls[f.storage_path], { signal: corte.signal })
         if (!resp.ok) continue
         const blob = await resp.blob()
         const bmp = await imagenDe(blob)
@@ -244,7 +251,10 @@ export async function descargarFotosAcciones(accionIds) {
         bmp.foco = f.punto_focal || null
         if (!porAccion.has(f.accion_id)) porAccion.set(f.accion_id, [])
         porAccion.get(f.accion_id).push({ orden: f.orden, zona: f.cabildo_zona || null, bmp, huella: await huellaDe(blob) })
-      } catch (_) { /* foto omitida */ }
+      } catch (_) { /* foto omitida (ilegible o sin respuesta a tiempo) */ } finally {
+        clearTimeout(reloj)
+        alAvance?.(++listas, fotos.length)
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(DESCARGAS_A_LA_VEZ, fotos.length) }, trabajador))

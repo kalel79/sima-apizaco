@@ -45,8 +45,11 @@ function textoCorte(corte) {
 // fichasCabildo:     filas de informe_cabildo_fichas (fase_informe_08)
 export async function generarInformeGobierno({
   ejes: ejesBase, indicadoresPorEje, pmdProgramas, acciones: accionesBase = [], catalogo: catalogoBase = [], fotosPorAccion = new Map(), corte, versionFinal, borrador: borradorPedido = false, metasAgenda = {},
-  bloques: bloquesBase = [], textosEje: textosBase = {}, progDe = {}, fichasCabildo: fichasBase = [],
+  bloques: bloquesBase = [], textosEje: textosBase = {}, progDe = {}, fichasCabildo: fichasBase = [], alAvance,
 }) {
+  // Avisa en qué parte va (`alAvance(texto)`) y cede el turno al navegador
+  // para que la pantalla lo muestre: el armado del PDF tarda minutos.
+  const paso = async texto => { alAvance?.(texto); await new Promise(r => setTimeout(r, 0)) }
   const borrador = versionFinal == null ? borradorPedido : !versionFinal
   // Mismo formato de porcentajes en todo lo capturado.
   const bloques = conPorcentajes(bloquesBase), textosEje = conPorcentajes(textosBase), fichasCabildo = conPorcentajes(fichasBase)
@@ -107,6 +110,7 @@ export async function generarInformeGobierno({
   opcionesInforme({ borrador, debug, refEjes: Object.fromEntries(ejes.filter(e => conLogros.has(e.codigo)).map(e => [e.codigo, datos[e.codigo].corto])) })
 
   const entradas = []
+  await paso('Armando el PDF: páginas iniciales…')
   entradas.push({ label: 'Presentación', page: presentacion(doc, ctx, catalogo) })
   entradas.push({ label: 'Mensaje del Presidente Municipal', page: mensajePresidente(doc, ctx) })
   const logros = logrosDelAnio(acciones, ordenEje)
@@ -148,8 +152,9 @@ export async function generarInformeGobierno({
   // Capítulos: portada del eje y sus logros. Un eje sin logros lleva su
   // portada y, en lugar del capítulo, una sección breve con sus indicadores. En la portada
   // solo aparecen los programas y las áreas que sí reportaron logros.
-  for (const eje of ejes) {
+  for (const [k, eje] of ejes.entries()) {
     const d = datos[eje.codigo]
+    await paso(`Armando el PDF: eje ${k + 1} de ${ejes.length} · ${d.nombre}…`)
     // Un eje sin logros capturados lleva una sección breve con sus indicadores.
     // Aun así abre con su portada, como todos los ejes: el Informe no puede
     // tener un capítulo sin portadilla (caso de Administración y Procuración
@@ -194,6 +199,7 @@ export async function generarInformeGobierno({
   // Si la página no se puede armar (un texto no cabe, faltan metas en SIMA), el
   // borrador sale sin ella y lo anota en «Pendientes de captura»; la versión
   // final sí se detiene, para no publicarse incompleta.
+  await paso('Armando el PDF: agenda del tercer año y anexo estadístico…')
   const pagsAntes = doc.getNumberOfPages()
   try {
     ctx.pagAgenda = await agendaTercerAnio(doc, ctx, ejes.map(e => datos[e.codigo]), metasAgenda)
@@ -266,5 +272,6 @@ export async function generarInformeGobierno({
 
   const f = new Date()
   const fStr = `${f.getFullYear()}${String(f.getMonth() + 1).padStart(2, '0')}${String(f.getDate()).padStart(2, '0')}`
+  await paso(`Guardando el PDF (${doc.getNumberOfPages()} páginas)…`)
   doc.save(`SIMA_SegundoInformeGobierno_${fStr}${borrador ? '_BORRADOR' : ''}.pdf`)
 }
