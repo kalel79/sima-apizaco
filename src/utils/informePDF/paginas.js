@@ -1090,7 +1090,7 @@ function dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire) {
 // Sección breve, con su entrada en el Contenido: los indicadores del eje, su
 // avance por área y la meta programada del año siguiente. El detalle de cada
 // indicador sigue en el anexo estadístico.
-export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}) {
+export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = []) {
   const col = hexARgb(d.color), seccion = `${d.corto} · Indicadores`
   let y = nuevaPagina(doc, ctx, seccion, col)
   const page = doc.getNumberOfPages()
@@ -1135,6 +1135,14 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}) {
       lineasVersalitas(doc, rotulo, cw - 7).slice(0, 3).forEach((t, k) => versalitas(doc, t, x, y + 16 + k * 3.1))
     })
     y += 30
+  }
+  // Remisiones: lo que el eje presenta en otra sección (la Sindicatura).
+  if (remisiones.length) {
+    versalitas(doc, 'También en este eje', ML, y, { color: col })
+    y += 5
+    fuente(doc, F.SERIF, 'italic', T.CUERPO, TINTA)
+    remisiones.forEach(r => lineas(doc, r, CW, F.SERIF, 'italic', T.CUERPO).forEach(l => { doc.text(l, ML, y); y += 4.4 }))
+    y += 6
   }
   fuente(doc, F.SERIF, 'italic', T.PIE, col)
   const t = 'El detalle de cada indicador está en el anexo estadístico'
@@ -1938,6 +1946,13 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
           it.tp.forEach((l, k) => doc.text(l, ML, yy - 2 + k * LH_PUENTE))
           yy += it.tp.length * LH_PUENTE + 1.5
         }
+      } else if (it.remision) {
+        trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML, yy + 0.5, W - ML, yy + 0.5)
+        versalitas(doc, 'También en este eje', ML, yy + 5, { color: col })
+        fuente(doc, F.SERIF, 'italic', T.CUERPO, TINTA)
+        let yr = yy + 9.6
+        it.remision.forEach(ls => ls.forEach(l => { doc.text(l, ML, yr); yr += LH_REM }))
+        yy += it.alto
       } else if (it.breve) {
         versalitas(doc, 'En breve', ML, yy + 2.2, { color: col })
         yy += ALTO_BREVE
@@ -2013,6 +2028,16 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
       buf.push({ ...it, h: altoItem(it.min), conBreve: hayFichas }); usado += altoItem(it.min)
     }
     usado += 2; buf[buf.length - 1].h += 2
+  }
+
+  // Remisiones: lo que el eje presenta en otra sección (la Sindicatura, en las
+  // páginas del Cabildo), después del último logro.
+  const LH_REM = 4.4
+  if (textos.remisiones?.length) {
+    const tr = textos.remisiones.map(t => lineas(doc, t, CW, F.SERIF, 'italic', T.CUERPO))
+    const alto = 9 + tr.reduce((t, l) => t + l.length * LH_REM, 0) + 2
+    if (libre() < alto && buf.some(x => x.a)) cierra()
+    buf.push({ remision: tr, alto, h: alto }); usado += alto
   }
 
   // Cierre del eje: la frase que enlaza con su compromiso del año siguiente.
