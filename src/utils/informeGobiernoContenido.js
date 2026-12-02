@@ -257,7 +257,8 @@ export const agendaPendientes = () => [
 ]
 
 // ── Hacienda municipal: ingresos propios ─────────────────────────────────────
-// Hoja «Ingresos sin participaciones» (2 dic 2026). `meses`: periodo del
+// Hoja «Ingresos sin participaciones» de la Tesorería Municipal (2 dic 2026;
+// fuente confirmada por Planeación). `meses`: periodo del
 // Informe (sep 2025 – ago 2026); `periodos`: total de cada año de la hoja
 // (2026 = suma de los doce meses). Montos en pesos con centavos; el PDF los
 // publica en pesos cerrados o en millones.
