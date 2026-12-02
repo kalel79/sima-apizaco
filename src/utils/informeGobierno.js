@@ -116,10 +116,24 @@ export async function generarInformeGobierno({
   // publicarse como recuadro vacío.
   entradas.push({ label: 'Gabinete Municipal', page: gabinete(doc, ctx) })
   // Después del Gabinete: portadilla y una página por integrante, en orden protocolario.
-  if (delCabildo.length) entradas.push({
-    label: 'Honorable Cabildo de Apizaco',
-    page: await accionesCabildo(doc, ctx, delCabildo.map(p => fichaCabildo(p, fotosPorAccion)), { indice: integracionCabildo(delCabildo), faltantes: faltanCabildo }),
-  })
+  // La Sindicatura es integrante del Cabildo y, a la vez, área del eje
+  // Administración y Procuración de Justicia: sus acciones van en la página de
+  // la Síndica y el capítulo de su eje remite a ella (sin repetirlas).
+  const remisiones = {}, areasRemitidas = {}
+  if (delCabildo.length) {
+    const pagCabildo = await accionesCabildo(doc, ctx, delCabildo.map(p => fichaCabildo(p, fotosPorAccion)), { indice: integracionCabildo(delCabildo), faltantes: faltanCabildo })
+    entradas.push({ label: 'Honorable Cabildo de Apizaco', page: pagCabildo })
+    delCabildo.forEach((p, i) => {
+      const deSindicatura = p.acciones.filter(a => a.area === 'Sindicatura' && a.eje_codigo)
+      if (!deSindicatura.length) return
+      // Cada integrante ocupa una página, en el mismo orden, tras la presentación.
+      const pag = pagCabildo + 1 + i
+      new Set(deSindicatura.map(a => a.eje_codigo)).forEach(cod => {
+        ;(remisiones[cod] ||= []).push(`Las acciones de la Sindicatura se presentan en «Honorable Cabildo de Apizaco», p. ${pag}.`)
+        ;(areasRemitidas[cod] ||= new Set()).add('Sindicatura')
+      })
+    })
+  }
 
   const pmdPorEje = {}
   pmdProgramas.forEach(p => {
@@ -143,12 +157,12 @@ export async function generarInformeGobierno({
     if (!accsDe(eje).length) {
       const inds = indsDe(eje)
       if (!inds.length) continue
-      const areasInd = [...new Set(inds.map(i => i.area).filter(Boolean))]
+      const areasInd = [...new Set([...inds.map(i => i.area), ...(areasRemitidas[eje.codigo] || [])].filter(Boolean))]
       const pPag = await portadaEje(doc, ctx, d, null, satelitesEje(pmdPorEje[eje.codigo] || [], areasInd), [
         [inds.length.toLocaleString('es-MX'), inds.length === 1 ? 'Indicador del periodo' : 'Indicadores del periodo'],
         [String(areasInd.length), areasInd.length === 1 ? 'Área participante' : 'Áreas participantes'],
       ])
-      ejeSinLogros(doc, ctx, d, inds, metasAgenda)
+      ejeSinLogros(doc, ctx, d, inds, metasAgenda, remisiones[eje.codigo] || [])
       entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: pPag })
       continue
     }
@@ -156,13 +170,13 @@ export async function generarInformeGobierno({
     const indsLogro = indsDe(eje).filter(i => areasLogro.has(i.area))
     const progsLogro = new Set(indsLogro.map(i => progDe[i.indicador_id]).filter(Boolean))
     const pmdPortada = Object.keys(progDe).length ? (pmdPorEje[eje.codigo] || []).filter(p => progsLogro.has(p.programa_id)) : pmdPorEje[eje.codigo]
-    const areas = [...areasLogro]
+    const areas = [...new Set([...areasLogro, ...(areasRemitidas[eje.codigo] || [])])]
     // La portada del eje va sin foto de fondo: las imágenes de las acciones
     // son evidencias (tablas, organigramas, capturas) y no sirven de fondo.
     const accs = accsDe(eje)
     // Pie de la portada: logros del eje y su inversión (o las áreas que participan).
     const monto = accs.reduce((t, a) => t + (Number(a.monto) || 0), 0)
-    const nAreas = new Set(accs.map(a => a.area_id ?? a.area)).size
+    const nAreas = new Set([...accs.map(a => a.area), ...(areasRemitidas[eje.codigo] || [])]).size
     const cifras = accs.length ? [
       [accs.length.toLocaleString('es-MX'), accs.length === 1 ? 'Logro del periodo' : 'Logros del periodo'],
       monto > 0
@@ -171,7 +185,7 @@ export async function generarInformeGobierno({
     ] : []
     const pPag = await portadaEje(doc, ctx, d, null, satelitesEje(pmdPortada, areas), cifras)
     await logrosEje(doc, ctx, d, accs, fotosPorAccion, {
-      bloques: bloques.filter(b => b.eje_codigo === eje.codigo), textos: textosEje[eje.codigo] || {},
+      bloques: bloques.filter(b => b.eje_codigo === eje.codigo), textos: { ...(textosEje[eje.codigo] || {}), remisiones: remisiones[eje.codigo] || [] },
     })
     entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: pPag })
   }
