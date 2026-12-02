@@ -13,7 +13,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO,
-  AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -2391,6 +2391,111 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
     const t = fuentes.join(' · '), w = doc.getTextWidth(t)
     texto(doc, t, W - ML - w, yc + 5.8)
   }
+  return page
+}
+
+// ── Hacienda municipal: ingresos propios ─────────────────────────────────────
+// Una página: cifra protagonista y crecimiento a la izquierda (2 columnas); a
+// la derecha (4), el contraste de los tres años en columnas —el periodo del
+// Informe en guinda, los anteriores en gris— con el crecimiento entre ellos;
+// debajo, la serie mensual con el promedio y los dos meses más altos; al pie,
+// el texto en dos columnas y la nota.
+export function ingresosPropios(doc, ctx) {
+  const IP = INGRESOS_PROPIOS, SECCION = 'Hacienda municipal'
+  const DORADO_OSC = [150, 116, 60]
+  let y = nuevaPagina(doc, ctx, SECCION)
+  const page = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, `Hacienda municipal · ${PERIODO_CORTO}`, 'Ingresos propios') - 2
+  const mill = v => `$${(v / 1e6).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
+  const tanto = v => `${(v * 100).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${PCT}`
+  const per = IP.periodos, n = per.length
+  const actual = per[n - 1][1], previo = per[n - 2][1], inicial = per[0][1]
+  const total = IP.meses.reduce((t, m) => t + m[2], 0)
+  const orden = [...IP.meses].sort((a, b) => b[2] - a[2])
+  const NOMBRE = { Ene: 'enero', Feb: 'febrero', Mar: 'marzo', Abr: 'abril', May: 'mayo', Jun: 'junio', Jul: 'julio', Ago: 'agosto', Sep: 'septiembre', Oct: 'octubre', Nov: 'noviembre', Dic: 'diciembre' }
+  const mesLargo = m => `${NOMBRE[m[0]]} de ${m[1]}`
+  const valores = {
+    total: pesos(total), crecimiento: tanto(actual / previo - 1), dosAnios: tanto(actual / inicial - 1),
+    maximo: pesos(orden[0][2]), segundo: pesos(orden[1][2]), promedio: pesos(total / IP.meses.length),
+    mesMaximo: mesLargo(orden[0]).replace(/^./, c => c.toUpperCase()), mesSegundo: mesLargo(orden[1]),
+  }
+  const llenar = t => t.replace(/\{(\w+)\}/g, (m, k) => valores[k] ?? m)
+
+  // ── Cifra protagonista (2 columnas) ─────────────────────────────────────────
+  const yA = y, xL = ML, hA = 80
+  versalitas(doc, 'Ingresos propios del periodo', xL, y + 2.5, { color: GUINDA })
+  fuente(doc, F.LIGHT, 'normal', D.PORTADILLA, GUINDA); doc.text(mill(actual), xL, y + 17)
+  versalitas(doc, 'millones de pesos', xL, y + 22.5)
+  fuente(doc, F.SANS, 'normal', T.PIE, SUB); doc.text(`${pesos(actual)} sin participaciones`, xL, y + 27)
+  const kpi = (v, l, yy) => {
+    trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(xL, yy, xL + W2, yy)
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA, DORADO_OSC); doc.text(`+${v}`, xL, yy + 10)
+    lineasVersalitas(doc, l, W2).slice(0, 2).forEach((t, k) => versalitas(doc, t, xL, yy + 14.5 + k * 3.1))
+  }
+  kpi(valores.crecimiento, `más que en ${per[n - 2][0]}`, y + 34)
+  kpi(valores.dosAnios, `más que en ${per[0][0]}`, y + 56)
+
+  // ── Contraste de los tres años (4 columnas) ─────────────────────────────────
+  const xC = colX(2), wC = W4, base = yA + hA - 7, alto = hA - 24
+  const max = Math.max(...per.map(p => p[1]))
+  const paso = wC / n, wb = paso * 0.52
+  versalitas(doc, 'Ingresos propios por año · millones de pesos', xC, yA + 2.5)
+  trazo(doc, LINEA); doc.setLineWidth(0.3); doc.line(xC, base, xC + wC, base)
+  per.forEach(([anio, v], i) => {
+    const h = alto * v / max, x = xC + paso * i + (paso - wb) / 2, esActual = i === n - 1
+    relleno(doc, esActual ? GUINDA : i === n - 2 ? [196, 170, 175] : [224, 213, 215]); doc.rect(x, base - h, wb, h, 'F')
+    fuente(doc, F.SANS, esActual ? 'bold' : 'normal', esActual ? T.LOGRO : T.CUERPO, esActual ? GUINDA : SUB)
+    doc.text(`${mill(v)} M`, x + wb / 2, base - h - 2.2, { align: 'center' })
+    fuente(doc, F.SANS, esActual ? 'bold' : 'normal', T.CUERPO, esActual ? TINTA : SUB)
+    doc.text(String(anio), x + wb / 2, base + 4.8, { align: 'center' })
+    // Crecimiento respecto al año anterior: ficha dorada entre las columnas.
+    if (i) {
+      const xm = xC + paso * i, ym = base - alto * per[i - 1][1] / max - 12
+      const t = `+${tanto(v / per[i - 1][1] - 1)}`
+      fuente(doc, F.SANS, 'bold', T.TABLA); const wt = doc.getTextWidth(t) + 4
+      relleno(doc, DORADO); doc.roundedRect(xm - wt / 2, ym - 3.6, wt, 5.2, 1.2, 1.2, 'F')
+      doc.setTextColor(255, 255, 255); doc.text(t, xm, ym + 0.2, { align: 'center' })
+    }
+  })
+  y = yA + hA + 5
+
+  // ── Serie mensual del periodo (6 columnas) ──────────────────────────────────
+  versalitas(doc, 'Mes a mes · millones de pesos', ML, y + 2.5, { color: GUINDA })
+  trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML, y + 4.5, W - ML, y + 4.5)
+  const yS = y + 8, hS = 54, baseS = yS + hS, maxM = orden[0][2]
+  const pm = CW / IP.meses.length, wm = pm * 0.62, prom = total / IP.meses.length
+  const altos = new Set([orden[0], orden[1]])
+  // Promedio mensual: línea punteada dorada detrás de las columnas, con su
+  // rótulo a la izquierda, sobre los meses bajos.
+  const yP = baseS - (hS - 8) * prom / maxM
+  trazo(doc, DORADO); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 0.9], 0); doc.line(ML, yP, W - ML, yP); doc.setLineDashPattern([], 0)
+  fuente(doc, F.SANS, 'bold', T.ROTULO, DORADO_OSC); doc.text(`Promedio mensual: ${mill(prom)} M`, ML, yP - 1.8)
+  trazo(doc, LINEA); doc.setLineWidth(0.3); doc.line(ML, baseS, W - ML, baseS)
+  IP.meses.forEach((m, i) => {
+    const h = (hS - 8) * m[2] / maxM, x = ML + pm * i + (pm - wm) / 2, destaca = altos.has(m)
+    relleno(doc, destaca ? GUINDA : [214, 196, 199]); doc.rect(x, baseS - h, wm, h, 'F')
+    // El valor, sobre un fondo blanco para que la línea del promedio no lo cruce.
+    const t = mill(m[2])
+    fuente(doc, F.SANS, destaca ? 'bold' : 'normal', T.ROTULO, destaca ? GUINDA : SUB)
+    const wt = doc.getTextWidth(t) + 1.6
+    relleno(doc, BLANCO); doc.rect(x + wm / 2 - wt / 2, baseS - h - 4.4, wt, 3.4, 'F')
+    doc.text(t, x + wm / 2, baseS - h - 1.6, { align: 'center' })
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(m[0], x + wm / 2, baseS + 4, { align: 'center' })
+    if (i === 0 || m[0] === 'Ene') { fuente(doc, F.SANS, 'bold', T.ROTULO, TINTA); doc.text(String(m[1]), x + wm / 2, baseS + 7.4, { align: 'center' }) }
+  })
+  y = baseS + 13
+
+  // ── Texto institucional (dos columnas) y nota ───────────────────────────────
+  const lh = altoLinea(T.CUERPO, 1.45)
+  const cols = IP.textos.map(t => lineas(doc, llenar(t), W3, F.SANS, 'normal', T.CUERPO))
+  fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
+  cols.forEach((ls, c) => ls.forEach((l, i) => renglon(doc, l, colX(3 * c), y + lh * (i + 0.8), W3, i < ls.length - 1)))
+  y += Math.max(...cols.map(l => l.length)) * lh + 5
+  relleno(doc, DORADO); doc.rect(ML, y, 22, 0.6, 'F')
+  fuente(doc, F.SANS, 'normal', T.NOTA, SUB)
+  const nota = lineas(doc, IP.nota, CW, F.SANS, 'normal', T.NOTA)
+  nota.forEach((l, i) => doc.text(l, ML, y + 4.5 + i * 3))
+  if (y + 4.5 + nota.length * 3 > PIE) throw new Error('La página «Ingresos propios» no cabe en una hoja: hay que acortar el texto.')
   return page
 }
 

@@ -8,7 +8,7 @@ import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendien
 import {
   portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
   resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
-  opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
+  ingresosPropios, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
 
 // Colores de eje propios del Informe: el azul del Eje 5 y el naranja de
@@ -116,8 +116,8 @@ export async function generarInformeGobierno({
   const logros = logrosDelAnio(acciones, ordenEje)
   if (logros.length) entradas.push({ label: 'Los logros del año', page: await diezLogros(doc, ctx, logros, datos) })
   entradas.push({ label: 'Integrantes del H. Cabildo', page: cabildo(doc, ctx) })
-  // "Datos financieros" aún no tiene contenido en SIMA: se omite en lugar de
-  // publicarse como recuadro vacío.
+  // Hacienda municipal: ingresos propios del periodo contra los años anteriores.
+  entradas.push({ label: 'Ingresos propios', page: ingresosPropios(doc, ctx) })
   entradas.push({ label: 'Gabinete Municipal', page: gabinete(doc, ctx) })
   // Después del Gabinete: portadilla y una página por integrante, en orden protocolario.
   // La Sindicatura es integrante del Cabildo y, a la vez, área del eje
