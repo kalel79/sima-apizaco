@@ -131,14 +131,25 @@ export async function generarInformeGobierno({
     .sort((a, b) => (a.clave || '').localeCompare(b.clave || '', 'es'))
   const accsDe = eje => acciones.filter(a => a.eje_codigo === eje.codigo)
 
-  // Capítulos: portada del eje y sus logros. Un eje sin logros no lleva
-  // portada ni capítulo, sino una sección breve con sus indicadores. En la portada
+  // Capítulos: portada del eje y sus logros. Un eje sin logros lleva su
+  // portada y, en lugar del capítulo, una sección breve con sus indicadores. En la portada
   // solo aparecen los programas y las áreas que sí reportaron logros.
   for (const eje of ejes) {
     const d = datos[eje.codigo]
     // Un eje sin logros capturados lleva una sección breve con sus indicadores.
+    // Aun así abre con su portada, como todos los ejes: el Informe no puede
+    // tener un capítulo sin portadilla (caso de Administración y Procuración
+    // de Justicia). La órbita muestra las áreas que reportan indicadores.
     if (!accsDe(eje).length) {
-      if (indsDe(eje).length) entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: ejeSinLogros(doc, ctx, d, indsDe(eje), metasAgenda) })
+      const inds = indsDe(eje)
+      if (!inds.length) continue
+      const areasInd = [...new Set(inds.map(i => i.area).filter(Boolean))]
+      const pPag = await portadaEje(doc, ctx, d, null, satelitesEje(pmdPorEje[eje.codigo] || [], areasInd), [
+        [inds.length.toLocaleString('es-MX'), inds.length === 1 ? 'Indicador del periodo' : 'Indicadores del periodo'],
+        [String(areasInd.length), areasInd.length === 1 ? 'Área participante' : 'Áreas participantes'],
+      ])
+      ejeSinLogros(doc, ctx, d, inds, metasAgenda)
+      entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: pPag })
       continue
     }
     const areasLogro = new Set(accsDe(eje).map(a => a.area))
