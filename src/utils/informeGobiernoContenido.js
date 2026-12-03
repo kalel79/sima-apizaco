@@ -105,7 +105,7 @@ export const LEGAL = {
 // Logros cuyo resultado proviene de una fuente externa: llevan su fuente al
 // pie. Mientras no se capture la cita exacta, va el marcador.
 export const FUENTES_LOGRO = [
-  { re: /INAFED|Guía Consultiva de Desempeño Municipal/i, nota: 'Fuente: [FUENTE INAFED]' },
+  { re: /INAFED|Guía Consultiva de Desempeño Municipal/i, nota: 'Fuente: Instituto Nacional para el Federalismo y el Desarrollo Municipal (INAFED), Guía Consultiva de Desempeño Municipal 2026.' },
 ]
 
 export const PRESENTACION_PARRAFOS = [
