@@ -149,7 +149,7 @@ const PROGRAMAS = {
   21: ['local_parking', 'Parquímetros'],
   22: ['recycling', 'Residuos sólidos'],
   23: ['factory', 'Diversificación económica'],
-  24: ['storefront', 'Emprendedores y MIPYMES'],
+  24: ['storefront', 'Emprendedores y mipymes'],
   25: ['shopping_basket', 'Comercios y mercados'],
   26: ['agriculture', 'Sector agropecuario'],
   27: ['location_on', 'Barrio Mágico'],
@@ -173,7 +173,7 @@ const PROGRAMAS = {
 
 // Para los ejes con pocos o ningún programa PMD (MS, AJ, TA): sus áreas.
 const AREAS = {
-  'Despacho de Presidente': ['account_circle', 'Despacho de Presidencia'],
+  'Despacho de Presidente': ['account_circle', 'Despacho de la Presidencia'],
   'Regidurías': ['groups_2', 'Regidurías'],
   'Gobernación': ['flag', 'Gobernación'],
   'Comunicación Social': ['campaign', 'Comunicación Social'],

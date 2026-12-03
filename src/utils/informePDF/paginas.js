@@ -30,7 +30,7 @@ export const SEM = [
   { k: 'CRÍTICO', l: 'Crítico', c: [192, 0, 0] },
 ]
 
-export const PERIODO_CORTO = 'Sep 2025 – Ago 2026'
+export const PERIODO_CORTO = 'sep 2025 – ago 2026'
 export const PERIODO_LARGO = '1 de septiembre de 2025 – 31 de agosto de 2026'
 // Un logro fechado el último día del periodo es un acumulado: se publica con
 // el periodo en lugar de la fecha.
@@ -1724,7 +1724,7 @@ function cifrasEje(acciones, primero, max = 4) {
     .sort((p, q) => (q.destacado_informe ? 1 : 0) - (p.destacado_informe ? 1 : 0))
   const cifras = [primero, ...otras].filter(Boolean).map(cifraDe).filter(Boolean).slice(0, max)
   const montoEje = acciones.reduce((t, x) => t + (Number(x.monto) || 0), 0)
-  if (montoEje > 0) cifras.push({ v: pesos(montoEje), l: 'Inversión reportada en el eje' })
+  if (montoEje > 0) cifras.push({ v: pesos(montoEje), l: 'Inversión en el eje' })
   return cifras
 }
 

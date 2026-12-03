@@ -1,6 +1,6 @@
 // ── Contenido estático del Informe de Gobierno (catálogos y textos) ───────────
 
-export const PERIODO_INFORME = '01 de Septiembre de 2025 – 31 de Agosto de 2026'
+export const PERIODO_INFORME = '1 de septiembre de 2025 – 31 de agosto de 2026'
 
 // v_comparativo_pmd.eje viene como texto libre; solo cubre 7 de los 9 ejes
 // (Municipio Solidario y Administración y Procuración de Justicia no tienen
@@ -18,7 +18,7 @@ export const CABILDO = [
   ['Segunda Regidora', 'Leticia Atempa Díaz'],
   ['Tercer Regidor', 'José Arnulfo Alva Sánchez'],
   ['Cuarta Regidora', 'Adriana Eugenia Ramírez Franco'],
-  ['Quinta Regidora', 'Rocío Periañez Montiel'],
+  ['Quinta Regidora', 'Rocío Periáñez Montiel'],
   ['Sexta Regidora', 'Limitzen Rubí Martínez Serrano'],
   ['Séptimo Regidor', 'Kevin Fernando Lozano Bocardo'],
   ['Presidencia de Comunidad Guadalupe Texcalac', 'Valentín Larios Báez'],
@@ -37,20 +37,20 @@ export const COMISIONES_CABILDO = {
   'Leticia Atempa Díaz': ['Desarrollo Urbano, Obras Públicas y Medio Ambiente', 'Transparencia y Acceso a la Información'],
   'José Arnulfo Alva Sánchez': ['Gobernación, Seguridad Pública, Vialidad y Transporte', 'Seguimiento y Evaluación de la Agenda 2030 para el Desarrollo Municipal'],
   'Adriana Eugenia Ramírez Franco': ['Salud Pública y Desarrollo Social', 'Turismo'],
-  'Rocío Periañez Montiel': ['Educación Pública', 'Territorio Municipal'],
+  'Rocío Periáñez Montiel': ['Educación Pública', 'Territorio Municipal'],
   'Limitzen Rubí Martínez Serrano': ['Derechos Humanos e Igualdad de Género', 'Asuntos Migratorios'],
   'Kevin Fernando Lozano Bocardo': ['Protección y Control del Patrimonio Municipal', 'Juventud y Deporte'],
 }
 
 export const GABINETE = [
   ['Presidente Municipal', 'Javier Rivera Bonilla'],
-  ['Presidenta Honorífica DIF', 'Anabel Monter Ríos'],
+  ['Presidenta Honorífica del DIF', 'Anabel Monter Ríos'],
   ['Secretaría del Ayuntamiento', 'José Víctor Tejeda Rosales'],
   ['Dirección de Gobernación', 'Gregorio Hugo López Alducin'],
   ['Dirección de Planeación y Evaluación', 'Abraham Padilla Vásquez'],
   ['Dirección Administrativa', 'Estela López Montiel'],
   ['Coordinación de Parquímetros', 'Baldomero Galaviz Leal'],
-  ['Unidad de Transparencia', 'Cirilo Rosalio Espejel Velazco'],
+  ['Unidad de Transparencia', 'Cirilo Rosalío Espejel Velazco'],
   ['Coordinación de Tecnologías de la Información', 'Jorge Rosette Jordán'],
   ['Dirección Jurídica', 'Omar Muñoz Torres'],
   ['Tesorería Municipal', 'David Hernández Montiel'],
@@ -69,9 +69,9 @@ export const GABINETE = [
   ['CAPAMA', 'Juan Ignacio Muñoz Guevara'],
   ['Coordinación de Comunicación Social', 'David Espinosa del Ángel'],
   ['Coordinación de Protección Civil', 'Israel Méndez Tlapalamatl'],
-  ['Coordinación Sector Agropecuario', 'Samuel Anuar Méndez González'],
+  ['Coordinación del Sector Agropecuario', 'Samuel Anuar Méndez González'],
   ['Coordinación de Comercio en Vía Pública', 'Fernando Cornejo Montúfar'],
-  ['Coordinación de Cultura Física y Deporte', 'Oscar Sánchez Hernández'],
+  ['Coordinación de Cultura Física y Deporte', 'Óscar Sánchez Hernández'],
   ['Coordinación de Juventud', 'Azucena Islas Lobato'],
   ['Coordinación de Módulo Canino', 'Adrián Xelhuantzi Juárez'],
   ['Coordinación SIPINNA', 'Marlene Sánchez Fragoso'],
@@ -109,12 +109,12 @@ export const FUENTES_LOGRO = [
 ]
 
 export const PRESENTACION_PARRAFOS = [
-  'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento con lo dispuesto por la Ley Municipal del Estado de Tlaxcala (artículo 41, fracción XXI) y el Código Financiero para el Estado de Tlaxcala y sus Municipios (artículo 254), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
-  'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los Ejes Estratégicos del Plan Municipal de Desarrollo 2024-2027, que guían la política pública local:',
+  'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento de lo dispuesto por la Ley Municipal del Estado de Tlaxcala (artículo 41, fracción XXI) y el Código Financiero para el Estado de Tlaxcala y sus Municipios (artículo 254), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
+  'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los ejes estratégicos del Plan Municipal de Desarrollo 2024 – 2027, que guían la política pública local:',
 ]
 export const PRESENTACION_EJES = [
   '1. Seguridad Pública, Justicia y Combate a la Corrupción',
-  '2. Bienestar Para Todas y Todos',
+  '2. Bienestar para Todas y Todos',
   '3. Infraestructura y Servicios Públicos de Calidad',
   '4. Desarrollo Económico Equitativo',
   '5. Gobernanza, Innovación y Transparencia',

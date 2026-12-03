@@ -19,7 +19,7 @@ const C = {
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const num = n => typeof n === 'number' ? n.toLocaleString('es-MX') : esc(n)
-const pct = v => `${Number(v).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%`
+const pct = v => `${Number(v).toLocaleString('es-MX', { maximumFractionDigits: 2 })}\u00A0%`
 
 // Texto: varias líneas separadas por \n, con interlineado `lh` (en unidades).
 function tx(x, y, txt, { s = 20, w = 'normal', f = 'Sans', c = C.t, a = 'start', lh = 1.22 } = {}) {
