@@ -49,7 +49,7 @@ export const GABINETE = [
   ['Dirección de Gobernación', 'Gregorio Hugo López Alducin'],
   ['Dirección de Planeación y Evaluación', 'Abraham Padilla Vásquez'],
   ['Dirección Administrativa', 'Estela López Montiel'],
-  ['Dirección de Parquímetros', 'Baldomero Galaviz Leal'],
+  ['Coordinación de Parquímetros', 'Baldomero Galaviz Leal'],
   ['Unidad de Transparencia', 'Cirilo Rosalio Espejel Velazco'],
   ['Coordinación de Tecnologías de la Información', 'Jorge Rosette Jordán'],
   ['Dirección Jurídica', 'Omar Muñoz Torres'],
