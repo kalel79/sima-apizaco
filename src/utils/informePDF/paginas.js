@@ -12,7 +12,7 @@ import { ocultaCifra } from './infografiasSvg.js'
 import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
-  PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO,
+  PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
   INGRESOS_PROPIOS, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
@@ -1779,6 +1779,19 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral,
     })
     y += 3
   })
+  // Destacados con infografía de DESTACADOS_CON_FOTOS: la primera foto va
+  // debajo del texto si cabe en la página
+  // (crece hasta llenarla solo cuando lo que sigue no cabría de todos modos);
+  // si no cabe, abre la página siguiente a todo el ancho.
+  let fotoSigue = false
+  if (dg && fotos[0] && DESTACADOS_CON_FOTOS.includes(a.id)) {
+    const [lo, hi] = altosMarco([fotos[0].bmp], mw)
+    const libre = PIE - (y + 1 + lo)
+    if (libre >= 0) {
+      const h = lo + (libre < siguiente ? Math.min(hi - lo, libre) : 0)
+      ponerFoto(doc, ctx, a, fotos[0], ML, y + 1, mw, h); y += 1 + h + 3
+    } else fotoSigue = true
+  }
 
   // Columna lateral: cifras de los logros del eje (primero la de este logro).
   // Con índice de bloques debajo, la columna lleva una cifra menos.
@@ -1802,6 +1815,20 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral,
   }
   ys = indiceLateral?.(sx, ys + 3, sw) ?? ys
   if (cifras.length) { trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(sx - GUT / 2, yTop, sx - GUT / 2, Math.max(ys, yTop + 40)) }
+  if (fotoSigue) {
+    cierraPagina(doc, ctx, Math.max(y, ys))
+    const y2 = nuevaPagina(doc, ctx, seccion, col)
+    // Página de fotos del logro: sus fotos a todo el ancho, una bajo otra,
+    // con el alto repartido para llenar la página.
+    const op = { rMax: 2.4, hMax: PIE - y2 }
+    let pila = fotos.slice(0, 2)
+    let p = rangoPila(pila.map(f => f.bmp), CW, op)
+    if (p.lo > PIE - y2) { pila = pila.slice(0, 1); p = rangoPila(pila.map(f => f.bmp), CW, op) }
+    const hs = altosPila(p, Math.min(p.hi, PIE - y2))
+    let yy = y2
+    pila.forEach((f, i) => { ponerFoto(doc, ctx, a, f, ML, yy, CW, hs[i]); yy += hs[i] + GUT })
+    return yy + 8 - GUT
+  }
   return Math.max(y, ys) + 6
 }
 

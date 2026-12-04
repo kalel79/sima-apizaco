@@ -108,6 +108,12 @@ export const FUENTES_LOGRO = [
   { re: /INAFED|Guía Consultiva de Desempeño Municipal/i, nota: 'Fuente: Instituto Nacional para el Federalismo y el Desarrollo Municipal (INAFED), Guía Consultiva de Desempeño Municipal 2026.' },
 ]
 
+// Logros destacados de eje con infografía que además publican sus fotos
+// (id de la acción). Los demás destacados con infografía van sin foto.
+export const DESTACADOS_CON_FOTOS = [
+  42, // INAFED: entrega del reconocimiento y mesa de revisión
+]
+
 export const PRESENTACION_PARRAFOS = [
   'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento de lo dispuesto por la Ley Municipal del Estado de Tlaxcala (artículo 41, fracción XXI) y el Código Financiero para el Estado de Tlaxcala y sus Municipios (artículo 254), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
   'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los ejes estratégicos del Plan Municipal de Desarrollo 2024 – 2027, que guían la política pública local:',
