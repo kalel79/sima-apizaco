@@ -1759,8 +1759,8 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral,
   const lh = altoLinea(T.CUERPO, 1.45)
   const parrafosDesc = String(a.descripcion || '').split(/\n+/).filter(p => p.trim()).map(p => lineas(doc, p.trim(), mw, F.SANS, 'normal', T.CUERPO))
   const altoDesc = parrafosDesc.reduce((t, ls) => t + ls.length * lh + 3, 0)
-  const tPie = lineas(doc, pieDe(a), mw, F.SERIF, 'italic', T.PIE).slice(0, 2)
-  const altoPieA = 8 + tPie.length * LH_PIE
+  // La apertura del eje va sin pie de foto (área y fecha): solo un respiro.
+  const altoPieA = 5
   if (dg) {
     const h = mw / DIAGRAMA_RATIO
     await dibujarDiagrama(doc, dg, ML, y, mw, h, d.color); y += h
@@ -1770,7 +1770,7 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral,
     const h = lo + (libre > 0 && libre < siguiente ? Math.min(hi - lo, libre) : 0)
     ponerFoto(doc, ctx, a, fotos[0], ML, y, mw, h); y += h
   }
-  if (dg || fotos[0]) { pieFoto(doc, tPie, ML, y + 4.2); y += altoPieA }
+  if (dg || fotos[0]) y += altoPieA
   parrafosDesc.forEach(ls => {
     ls.forEach((l, i) => {
       if (y > PIE - 4) y = nuevaPagina(doc, ctx, seccion, col)
@@ -3034,9 +3034,9 @@ export function colofon(doc, ctx) {
   versalitas(doc, 'H. Ayuntamiento de Apizaco, Tlaxcala · Administración 2024 – 2027', cx, y + 6, { color: GUINDA, align: 'center' })
   relleno(doc, DORADO); doc.rect(cx - 11, y + 11, 22, 0.6, 'F')
   y += 19
-  const hoy = new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
-  // El periodo, el corte y el área integradora van en la página legal.
-  const texto = [`Apizaco, Tlaxcala. Generado el ${hoy}.`]
+  // Sin fecha de generación: el periodo, el corte y el área integradora van
+  // en la página legal.
+  const texto = ['Apizaco, Tlaxcala']
   fuente(doc, F.SANS, 'normal', T.CUERPO, SUB)
   texto.forEach(t => {
     const ls = doc.splitTextToSize(t, 120)

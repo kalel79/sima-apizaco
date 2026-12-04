@@ -238,7 +238,7 @@ export async function generarInformeGobierno({
 
   resolverReferencias(doc, ctx)
   indice(doc, ctx, entradas, pagIndice)
-  pies(doc, ctx, `Indicadores con corte al ${corteTexto.largo}`, borrador)
+  pies(doc, ctx, 'Segundo año de gobierno · septiembre de 2025 – agosto de 2026', borrador)
   // Marcadores del PDF: portada, página legal y contenido; las secciones; los
   // ejes agrupados; y el anexo con el detalle de cada eje.
   const marca = (padre, titulo, pageNumber) => doc.outline.add(padre, titulo, { pageNumber })
