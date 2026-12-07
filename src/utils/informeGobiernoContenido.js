@@ -18,7 +18,7 @@ export const CABILDO = [
   ['Segunda Regidora', 'Leticia Atempa Díaz'],
   ['Tercer Regidor', 'José Arnulfo Alva Sánchez'],
   ['Cuarta Regidora', 'Adriana Eugenia Ramírez Franco'],
-  ['Quinta Regidora', 'Rocío Periáñez Montiel'],
+  ['Quinta Regidora', 'Rocío Periañez Montiel'],
   ['Sexta Regidora', 'Limitzen Rubí Martínez Serrano'],
   ['Séptimo Regidor', 'Kevin Fernando Lozano Bocardo'],
   ['Presidencia de Comunidad Guadalupe Texcalac', 'Valentín Larios Báez'],
@@ -37,7 +37,7 @@ export const COMISIONES_CABILDO = {
   'Leticia Atempa Díaz': ['Desarrollo Urbano, Obras Públicas y Medio Ambiente', 'Transparencia y Acceso a la Información'],
   'José Arnulfo Alva Sánchez': ['Gobernación, Seguridad Pública, Vialidad y Transporte', 'Seguimiento y Evaluación de la Agenda 2030 para el Desarrollo Municipal'],
   'Adriana Eugenia Ramírez Franco': ['Salud Pública y Desarrollo Social', 'Turismo'],
-  'Rocío Periáñez Montiel': ['Educación Pública', 'Territorio Municipal'],
+  'Rocío Periañez Montiel': ['Educación Pública', 'Territorio Municipal'],
   'Limitzen Rubí Martínez Serrano': ['Derechos Humanos e Igualdad de Género', 'Asuntos Migratorios'],
   'Kevin Fernando Lozano Bocardo': ['Protección y Control del Patrimonio Municipal', 'Juventud y Deporte'],
 }
