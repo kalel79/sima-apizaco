@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import { PMD_EJE_MAP } from './informeGobiernoContenido.js'
+import { PMD_EJE_MAP, ANEXO_PRESENTACION } from './informeGobiernoContenido.js'
 import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato, conPorcentajes, conMontos } from './informePDF/formato.js'
@@ -8,7 +8,7 @@ import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
   portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
-  resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
+  presentacionAnexo, resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
   ingresosPropios, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
 
@@ -238,12 +238,31 @@ export async function generarInformeGobierno({
     })
     return [...grupos.values()].sort((a, b) => (a.numero == null) - (b.numero == null) || (a.numero ?? 0) - (b.numero ?? 0))
   }
+  // Presentación del anexo: indicadores por nivel de la MIR y su vínculo con
+  // el Plan. Todas las cifras salen de los mismos indicadores del anexo.
+  const pmdConAvance = pmdProgramas.filter(p => (p.indicadores_con_avance || 0) > 0).length
+  const porNivel = {}
+  ANEXO_PRESENTACION.niveles.forEach(nv => {
+    const inds = todosInds.filter(i => nv.re.test(String(i.nivel_mir || '').trim()))
+    porNivel[nv.n] = inds.length
+    porNivel[nv.ev] = inds.filter(i => i.pct_cumplimiento != null).length
+  })
+  entradas.push({
+    label: 'Los indicadores y el Plan Municipal de Desarrollo', anexo: true,
+    page: presentacionAnexo(doc, ctx, {
+      ...porNivel,
+      finProp: porNivel.fin + porNivel.prop, finPropEv: porNivel.finEv + porNivel.propEv,
+      total: todosInds.length, anio: String(corteTexto.anio), corte: corteTexto.largo,
+      ejes: ejes.filter(e => /^(E\d|T[AB])$/.test(e.codigo)).length, pmd: pmdProgramas.length, pmdAv: pmdConAvance,
+      conPmd: todosInds.filter(i => progDe[i.indicador_id] != null).length,
+    }),
+  })
   entradas.push({
     label: 'Indicadores de desempeño por eje', anexo: true,
     page: resumenEjecutivo(doc, ctx, {
       ejes, catalogo, corteTexto, proyEje, total: resumenGrupo(todosInds),
       pmdTotal: pmdProgramas.length,
-      pmdConAvance: pmdProgramas.filter(p => (p.indicadores_con_avance || 0) > 0).length,
+      pmdConAvance,
     }),
   })
   for (const eje of ejes) resultadosEje(doc, ctx, datos[eje.codigo], indsDe(eje), programasDe(eje), mesCorte, corteTexto.largo)

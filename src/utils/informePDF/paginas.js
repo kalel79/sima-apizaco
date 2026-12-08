@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, ANEXO_PRESENTACION, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -901,7 +901,95 @@ const verdeDe = d => {
   const con = d.sem.reduce((s, v) => s + v, 0)
   return { con, verde: d.sem[0] + d.sem[1], txt: con ? `${Math.round((d.sem[0] + d.sem[1]) / con * 100)}${PCT}` : '—' }
 }
-const NOTA_ANEXO = '«Evaluables» son los indicadores con meta programada y resultado al corte; sobre ellos se calculan «en verde» (óptimo y adecuado) y el avance promedio: el promedio del avance de cada indicador (resultado acumulado entre meta acumulada), con tope de 150 % por indicador. «Al cierre» es la proyección estadística al 31 de diciembre con el mismo método (ver la nota metodológica). «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. Un programa del Plan tiene avance si al menos uno de sus indicadores es evaluable.'
+const NOTA_ANEXO = '«Evaluables» son los indicadores con meta programada y resultado al corte; sobre ellos se calculan «en verde» (óptimo y adecuado) y el avance promedio: el promedio del avance de cada indicador (resultado acumulado entre meta acumulada), con tope de 150 % por indicador. «Proyección al cierre» es una estimación estadística del avance al 31 de diciembre, con el mismo método; no es un resultado (ver la nota metodológica). «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. Un programa del Plan tiene avance si al menos uno de sus indicadores es evaluable.'
+
+// ── Presentación del anexo: la MIR por nivel y su vínculo con el Plan ───────
+// d: cifras calculadas de los indicadores del Informe (ver ANEXO_PRESENTACION).
+export function presentacionAnexo(doc, ctx, d) {
+  const A = ANEXO_PRESENTACION
+  const r = t => porcentajes(String(t).replace(/\{(\w+)\}/g, (m, k) => d[k] == null ? m : typeof d[k] === 'number' ? num(d[k]) : String(d[k])))
+  const CUERPO_C = [58, 46, 48]
+  let y = nuevaPagina(doc, ctx, 'Anexo estadístico')
+  const page = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, 'Anexo estadístico', A.titulo) - 3
+
+  const lhE = altoLinea(T.LOGRO, 1.3)
+  fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
+  lineas(doc, r(A.entradilla), CW, F.SERIF, 'italic', T.LOGRO).forEach(l => { doc.text(l, ML, y + lhE * 0.75); y += lhE })
+  y += 10
+
+  // Escalera de la matriz: del Fin (impacto) a las Actividades (gestión).
+  const xN = ML + 6, xM = ML + 42, wM = 74, xI = ML + 122, xT = ML + 150, wT = W - ML - xT
+  versalitas(doc, 'Nivel', xN, y)
+  versalitas(doc, 'Qué mide', xM, y)
+  versalitas(doc, 'Indicadores', xI, y - 3.1)
+  versalitas(doc, 'y evaluables', xI, y)
+  versalitas(doc, 'Medición', xT, y)
+  trazo(doc, TINTA); doc.setLineWidth(0.4); doc.line(ML, y + 2, W - ML, y + 2)
+  y += 2
+  const tonos = [GUINDA, [163, 82, 94], DORADO, DORADO_CLARO]
+  const lhT = altoLinea(T.TABLA, 1.35)
+  A.niveles.forEach((nv, i) => {
+    const mide = lineas(doc, nv.mide, wM, F.SANS, 'normal', T.TABLA)
+    const med = lineas(doc, nv.medicion, wT, F.SANS, 'normal', T.TABLA)
+    const h = Math.max(14, 5 + Math.max(mide.length, med.length) * lhT)
+    relleno(doc, tonos[i]); doc.rect(ML, y + 2.5, 2.2, h - 5, 'F')
+    fuente(doc, F.SERIF, 'normal', T.LOGRO, TINTA); doc.text(nv.nombre, xN, y + 6.2)
+    versalitas(doc, nv.tipo, xN, y + 10.4, { color: GUINDA })
+    fuente(doc, F.SANS, 'normal', T.TABLA, CUERPO_C)
+    mide.forEach((l, k) => doc.text(l, xM, y + 5.6 + k * lhT))
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, GUINDA); doc.text(num(d[nv.n] || 0), xI, y + 7.8)
+    versalitas(doc, `${num(d[nv.ev] || 0)} ${d[nv.ev] === 1 ? "evaluable" : "evaluables"}`, xI, y + 11.6)
+    fuente(doc, F.SANS, 'normal', T.TABLA, CUERPO_C)
+    med.forEach((l, k) => doc.text(l, xT, y + 5.6 + k * lhT))
+    y += h
+    trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(ML, y, W - ML, y)
+  })
+  versalitas(doc, 'Lógica vertical: Actividades → Componentes → Propósito → Fin', ML, y + 4.5, { tam: T.NOTA })
+  y += 11
+
+  // Fin y Propósito / Componentes y Actividades, en dos columnas.
+  const cw = (CW - 10) / 2, lh = altoLinea(T.CUERPO, 1.45)
+  const alto = A.secciones.map((s, i) => {
+    const x = ML + i * (cw + 10)
+    const tt = lineas(doc, s.titulo, cw, F.SERIF, 'normal', T.LOGRO)
+    fuente(doc, F.SERIF, 'normal', T.LOGRO, TINTA)
+    tt.forEach((l, k) => doc.text(l, x, y + k * altoLinea(T.LOGRO, 1.2)))
+    let yy = y + tt.length * altoLinea(T.LOGRO, 1.2) + 2
+    const ls = lineas(doc, r(s.texto), cw, F.SANS, 'normal', T.CUERPO)
+    fuente(doc, F.SANS, 'normal', T.CUERPO, CUERPO_C)
+    ls.forEach((l, k) => { renglon(doc, l, x, yy, cw, k < ls.length - 1); yy += lh })
+    return yy - y
+  })
+  y += Math.max(...alto) + 4
+
+  // Vinculación con el Plan: cadena de cuatro eslabones y texto.
+  const V = A.vinculacion
+  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA); doc.text(V.titulo, ML, y)
+  y += 5
+  const gap = 8, wb = (CW - gap * (V.cadena.length - 1)) / V.cadena.length, hb = 15
+  V.cadena.forEach(([v0, l0], i) => {
+    const x = ML + i * (wb + gap), v = r(v0), l = r(l0)
+    relleno(doc, ALT); doc.rect(x, y, wb, hb, 'F')
+    relleno(doc, GUINDA); doc.rect(x, y, wb, 0.8, 'F')
+    if (/^[\d,]+$/.test(v)) {
+      fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, GUINDA); doc.text(v, x + 3.5, y + 8.5)
+      versalitas(doc, l, x + 3.5, y + 12.4)
+    } else {
+      const ls = lineas(doc, v, wb - 7, F.SERIF, 'normal', T.TABLA)
+      fuente(doc, F.SERIF, 'normal', T.TABLA, TINTA)
+      ls.slice(0, 2).forEach((t, k) => doc.text(t, x + 3.5, y + 5 + k * 3.3))
+      versalitas(doc, l, x + 3.5, y + 12.4)
+    }
+    if (i) { fuente(doc, F.SANS, 'normal', T.LOGRO, DORADO); doc.text('→', x - gap / 2, y + hb / 2 + 1.5, { align: 'center' }) }
+  })
+  y += hb + 5
+  const lsV = lineas(doc, r(V.texto), CW, F.SANS, 'normal', T.CUERPO)
+  fuente(doc, F.SANS, 'normal', T.CUERPO, CUERPO_C)
+  lsV.forEach((l, k) => { renglon(doc, l, ML, y, CW, k < lsV.length - 1); y += lh })
+  if (y > PIE) ctx.pendientes?.push({ pag: page, eje: 'Anexo', logro: 'Presentación del anexo', campo: 'Maquetación', marca: `El texto rebasa la página por ${(y - PIE).toFixed(1)} mm` })
+  return page
+}
 
 export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAvance, corteTexto, proyEje = {}, total: totalInforme = null }) {
   let y = nuevaPagina(doc, ctx, 'Anexo estadístico')
@@ -935,8 +1023,12 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   versalitas(doc, 'Semáforo al corte', xb, y)
   versalitas(doc, 'Evaluables', x1, y, { align: 'right' })
   versalitas(doc, 'En verde', x2, y, { align: 'right' })
-  versalitas(doc, 'Avance', x3, y, { align: 'right' })
-  versalitas(doc, 'Al cierre', x4, y, { align: 'right' })
+  // Dos renglones: el avance es real al corte; la otra columna es una
+  // proyección estadística, no un resultado.
+  versalitas(doc, 'Avance', x3, y - 3.1, { align: 'right' })
+  versalitas(doc, 'al corte', x3, y, { align: 'right' })
+  versalitas(doc, 'Proyección', x4, y - 3.1, { align: 'right' })
+  versalitas(doc, 'al cierre', x4, y, { align: 'right' })
   trazo(doc, TINTA); doc.setLineWidth(0.4); doc.line(ML, y + 2, W - ML, y + 2)
   y += 2
   const filaH = 10.6
@@ -1112,7 +1204,7 @@ export function resultadosEje(doc, ctx, d, indicadores, programas = [], mes = 8,
   const IX = ML, IW = 66, AX = ML + 86, TX = ML + 92, TW = 46, CX = W - ML
   const cabInd = yy => {
     versalitas(doc, 'Indicador', IX, yy); versalitas(doc, 'Al corte', AX, yy, { align: 'right' })
-    versalitas(doc, `Ene → Dic`, TX, yy); versalitas(doc, 'Al cierre', CX, yy, { align: 'right' })
+    versalitas(doc, `Ene → Dic`, TX, yy); versalitas(doc, 'Proyección al cierre', CX, yy, { align: 'right' })
     trazo(doc, TINTA); doc.setLineWidth(0.3); doc.line(ML, yy + 1.8, W - ML, yy + 1.8)
     return yy + 2.6
   }

@@ -181,6 +181,39 @@ export const GLOSARIO = [
   ['SIMA', 'Sistema de Información Municipal de Avance: plataforma del Ayuntamiento donde las áreas capturan sus resultados y evidencias.'],
 ]
 
+// Presentación del anexo estadístico: la Matriz de Indicadores para
+// Resultados por nivel y su vinculación con el Plan Municipal de Desarrollo.
+// Las cifras se calculan al generar el Informe: {total}, {anio}, {corte},
+// {fin}, {finEv}, {prop}, {propEv}, {finProp}, {finPropEv}, {comp}, {compEv},
+// {act}, {actEv}, {ejes}, {pmd}, {pmdAv} y {conPmd}.
+export const ANEXO_PRESENTACION = {
+  titulo: 'Los indicadores y el Plan Municipal de Desarrollo',
+  entradilla: 'El desempeño del gobierno municipal se mide con {total} indicadores, organizados con la Metodología de Marco Lógico en la Matriz de Indicadores para Resultados de cada programa presupuestario. Cada nivel de la matriz responde a una pregunta distinta: para qué existe el programa, qué cambia en la población, qué se le entrega y cómo se produce.',
+  // Niveles de la MIR, del objetivo superior a la gestión. `re` reconoce el
+  // nivel_mir de SIMA («Fin», «Proposito», «Componente 1», «Actividad 1.1»).
+  niveles: [
+    { re: /^fin/i, nombre: 'Fin', tipo: 'Impacto', n: 'fin', ev: 'finEv', medicion: 'Anual, al cierre del ejercicio',
+      mide: 'Contribución del programa a un objetivo del Plan Municipal de Desarrollo: el cambio de largo plazo en el bienestar de la población.' },
+    { re: /^prop/i, nombre: 'Propósito', tipo: 'Resultado', n: 'prop', ev: 'propEv', medicion: 'Anual, al cierre del ejercicio',
+      mide: 'Efecto directo que el programa logra en su población objetivo: el problema público que atiende y resuelve.' },
+    { re: /^comp/i, nombre: 'Componentes', tipo: 'Productos', n: 'comp', ev: 'compEv', medicion: 'Durante el ejercicio, mensual o trimestral',
+      mide: 'Bienes y servicios que el programa entrega a la ciudadanía: obras, apoyos, servicios y atenciones.' },
+    { re: /^act/i, nombre: 'Actividades', tipo: 'Gestión', n: 'act', ev: 'actEv', medicion: 'Durante el ejercicio, mensual o trimestral',
+      mide: 'Tareas y procesos que las áreas realizan para producir cada componente.' },
+  ],
+  secciones: [
+    { titulo: 'Fin y Propósito: resultados que se miden al cierre',
+      texto: 'Los indicadores de Fin y de Propósito son métricas de resultado. Miden efectos en la población —cobertura, satisfacción ciudadana, reducción de rezagos— que solo pueden valorarse con la información completa del año: encuestas, registros anuales y estadísticas oficiales. Su meta se programa al término del ejercicio; por eso, al corte del {corte}, los indicadores evaluables de estos dos niveles son {finPropEv} de {finProp}. No se califican ni se proyectan antes de tiempo: su valor definitivo se conocerá al cierre de {anio}.' },
+    { titulo: 'Componentes y Actividades: la aportación del año',
+      texto: 'Los indicadores de Componente y de Actividad son de producto y de gestión: registran lo que el Ayuntamiento entregó a la ciudadanía y lo que hizo para lograrlo. Al corte son evaluables {compEv} de {comp} indicadores de Componente y {actEv} de {act} de Actividad. Su avance es la evidencia, durante el año, de que cada programa camina hacia su Propósito y su Fin: las actividades cumplidas producen los componentes, los componentes que llegan a la población logran el propósito y el propósito contribuye al fin.' },
+  ],
+  vinculacion: {
+    titulo: 'Vinculación con el Plan Municipal de Desarrollo',
+    cadena: [['Plan Municipal de Desarrollo', '2024 – 2027'], ['{ejes}', 'ejes de gobierno'], ['{pmd}', 'programas del Plan'], ['{total}', 'indicadores de la MIR']],
+    texto: 'La Matriz de Indicadores para Resultados es el puente entre la planeación y la operación: {conPmd} de los {total} indicadores están alineados a un programa del Plan Municipal de Desarrollo 2024 – 2027, y cada programa a uno de sus ejes de gobierno. Así, el avance de los indicadores se integra en el de su programa, el de los programas en el de su eje y el de los ejes en el total del Informe, con el método que describe la nota metodológica. De los {pmd} programas del Plan, {pmdAv} cuentan con al menos un indicador evaluable al corte.',
+  },
+}
+
 // ── La agenda del tercer año ─────────────────────────────────────────────────
 // Única página del Informe que habla del futuro: los diez compromisos del año
 // siguiente (uno principal y uno por eje), cada uno con metas programadas en
