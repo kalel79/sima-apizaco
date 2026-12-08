@@ -85,9 +85,11 @@ export function programasAlCorte(pmdProgramas, indicadoresPorEje, progDe) {
   return pmdProgramas.map(p => {
     const inds = todos.filter(i => progDe[i.indicador_id] === p.programa_id)
     const r = resumenEje(inds)
+    // Con avance = evaluables (meta y resultado al corte), como en los ejes:
+    // un indicador sin meta reporta, pero no se califica.
     return {
-      ...p, total_indicadores: inds.length,
-      indicadores_con_avance: inds.length - r.sin_dato,
+      ...p, total_indicadores: inds.length, sin_meta: r.sin_meta,
+      indicadores_con_avance: inds.length - r.sin_dato - r.sin_meta,
       pct_promedio: r.pct_promedio == null ? null : r.pct_promedio * 100,
     }
   })

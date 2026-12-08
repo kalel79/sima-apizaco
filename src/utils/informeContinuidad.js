@@ -42,7 +42,7 @@ export function defectosTitulo(t) {
 // imprimen. Devuelve filas { eje, tipo, detalle }.
 export function revisarContinuidad({ acciones = [], bloques = [], ejes = [], indicadoresPorEje = {}, ordenar }) {
   const filas = []
-  const rotulo = Object.fromEntries(ejes.map(e => [e.codigo, /^E\d+$/.test(e.codigo) ? `Eje ${e.codigo.slice(1)}` : /^T[A-Z]$/.test(e.codigo) ? `Eje ${e.codigo.slice(1)}` : String(e.eje || e.codigo)]))
+  const rotulo = Object.fromEntries(ejes.map(e => [e.codigo, /^E\d+$/.test(e.codigo) ? `Eje ${e.codigo.slice(1)}` : /^T[A-Z]$/.test(e.codigo) ? `Eje Transversal ${e.codigo.slice(1)}` : String(e.eje || e.codigo)]))
   const activos = bloques.filter(b => b.activo !== false)
   const ids = new Set(activos.map(b => b.id))
 
