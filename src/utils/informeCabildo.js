@@ -6,7 +6,7 @@
 // Las de Sindicatura que no lo traen son de la Síndica del directorio. La
 // página se arma con la ficha editorial del integrante (fase_informe_08).
 // Funciones puras.
-import { CABILDO, COMISIONES_CABILDO } from './informeGobiernoContenido.js'
+import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO } from './informeGobiernoContenido.js'
 
 export const AREAS_CABILDO = ['Sindicatura', 'Regidurías', 'Presidencias de Comunidad']
 const SINDICA = CABILDO.find(([cargo]) => /s[ií]ndic/i.test(cargo))
@@ -53,8 +53,11 @@ const sinGasto = () => 'sin erogación'
 const conMonto = (a, reg) => reg ? `gestión por ${pesos(a.monto)}` : pesos(a.monto)
 // Lo que se imprime en lugar del monto cuando la acción no lo lleva.
 export const notaMonto = (a, reg = false) => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : sinGasto(reg)
+// Acciones que se publican a propósito sin monto ni leyenda y no detienen la
+// versión final (CABILDO_SIN_MONTO).
+const sinMontoAprobado = a => CABILDO_SIN_MONTO.includes(a.id)
 // En la página, el monto sin capturar no se imprime: el renglón va sin monto.
-const notaPagina = (a, reg) => Number(a.monto) > 0 || a.monto_no_capturado ? '' : sinGasto(reg)
+const notaPagina = (a, reg) => Number(a.monto) > 0 || a.monto_no_capturado || sinMontoAprobado(a) ? '' : sinGasto(reg)
 const sinPunto = t => String(t || '').replace(/\.\s*$/, '')
 const enOrden = (x, y) => (x.cabildo_orden ?? 999) - (y.cabildo_orden ?? 999) || String(x.fecha || '').localeCompare(String(y.fecha || '')) || x.id - y.id
 // Acciones de una columna (1–3), en su orden editorial.
@@ -113,7 +116,7 @@ export function pendientesCabildo(integrantes = []) {
       ...(f.rubros || []).map(r => ['rubro', r.nombre]), ...(f.columnas || []).map(c => ['columna', `${c.titulo} ${c.resumen || ''}`])]
     textos.filter(([, t]) => CORCHETE.test(t || '')).forEach(([campo]) => out.push(`${quien}: ${campo} entre corchetes`))
     const enPagina = p.acciones.filter(a => a.cabildo_columna)
-    const sinMonto = enPagina.filter(a => a.monto_no_capturado).length
+    const sinMonto = enPagina.filter(a => a.monto_no_capturado && !sinMontoAprobado(a)).length
     if (sinMonto) out.push(`${quien}: ${sinMonto} acción(es) con monto no capturado`)
     enPagina.filter(a => CORCHETE.test(a.cabildo_titulo || a.accion || '')).forEach(a => out.push(`${quien}: título de la acción #${a.id} entre corchetes`))
   })
@@ -163,7 +166,7 @@ export function fichaCabildo(p, fotosPorAccion = new Map()) {
       titulo: c.titulo, resumen: c.resumen || '', compacta: accs.length > MAX_LISTA, foto: zonas[i + 2] || null,
       etiquetaFoto: `Fotografía ${i + 2} · ${String(c.titulo || '').toLowerCase()}`,
       acciones: accs.map(a => ({
-        titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaPagina(a, reg), sinMonto: !(Number(a.monto) > 0) && !!a.monto_no_capturado,
+        titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaPagina(a, reg), sinMonto: !(Number(a.monto) > 0) && !!a.monto_no_capturado && !sinMontoAprobado(a),
         detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? conMonto(a, reg) : notaPagina(a, reg)].filter(Boolean).join(' · '),
       })),
     }
