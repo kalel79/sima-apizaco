@@ -54,7 +54,11 @@ update informe_acciones set
  where id = 101;
 
 -- T-10 Inmuebles y festividades religiosas
-update informe_acciones set incluir_en_informe = false where id = 262;  -- el mismo zaguán está en #310
+-- #262 es una partida de las que suman #310 ($157,300): se conserva, sin «capilla».
+update informe_acciones set
+  accion = 'Colocación del zaguán del salón de usos múltiples de la comunidad.',
+  descripcion = 'Se fabricó y colocó un zaguán en el salón de usos múltiples de San Isidro, para que sus actividades se realicen con mayor seguridad.'
+ where id = 262;
 update informe_acciones set descripcion = replace(descripcion, 'en el salón de usos múltiples de la capilla.', 'en el salón de usos múltiples de la comunidad.') where id = 310;
 update informe_acciones set
   accion = 'Feria patronal de Santa María Texcalac (septiembre).',

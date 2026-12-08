@@ -1249,7 +1249,7 @@ function medirInd(doc, ind, IW) {
 function filaInd(doc, ind, y, h, { IX, IW, AX, TX, TW, CX, mes, col }) {
   const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 3)
   fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); ln.forEach((l, k) => doc.text(l, IX, y + 3.6 + k * 3.3))
-  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`${ind.clave || '—'} · ${ind.area || '—'}`, IX, y + 3.6 + ln.length * 3.3)
+  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`${ind.clave || '—'} · ${AREA_PUBLICADA[ind.area] || ind.area || '—'}`, IX, y + 3.6 + ln.length * 3.3)
   // Al corte: marca del semáforo, avance y resultado de la meta.
   if (ind.pct_cumplimiento != null) {
     fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); const t = pct(ind.pct_cumplimiento)
@@ -1307,7 +1307,7 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = 
   })
   tabla(doc, ctx, seccion, col, {
     startY: y, head: [['Área', 'Indicadores', 'Evaluables', 'Avance promedio']],
-    body: [...porArea.entries()].map(([a, r]) => [a || '—', r.n, r.con, pct(promedioAcotado(r.pcts))]),
+    body: [...porArea.entries()].map(([a, r]) => [AREA_PUBLICADA[a] || a || '—', r.n, r.con, pct(promedioAcotado(r.pcts))]),
     columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 30, halign: 'center' }, 2: { cellWidth: 34, halign: 'center' }, 3: { cellWidth: 38, halign: 'right', fontStyle: 'bold' } },
   })
   y = doc.lastAutoTable.finalY + 12
