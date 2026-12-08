@@ -9,6 +9,8 @@
 //   · sin meta: tiene resultado pero no meta programada al corte (las vistas
 //     dividen entre 1 y salen avances de 700 % a 2,700 %; aquí no se califica
 //     ni entra en los promedios).
+import { promedioAcotado } from './informeProyeccion.js'
+
 export const SIN_META = 'SIN META'
 
 // Mismos umbrales que v_indicadores_acum.
@@ -37,17 +39,16 @@ export function acumularIndicador(ind, mes) {
 }
 
 // Resumen de un eje a partir de sus indicadores ya acumulados. El avance
-// promedio es resultado acumulado entre meta acumulada (como v_resumen_ejes),
-// solo de los indicadores con meta y captura.
+// promedio es el promedio del cumplimiento de los indicadores evaluables (con
+// meta y captura), con tope de 150 % por indicador: no mezcla unidades ni deja
+// que uno sobrecumplido compense a otro rezagado (método del 8 dic 2026).
 export function resumenEje(indicadores) {
   const cuenta = k => indicadores.filter(i => i.semaforo === k).length
-  const medibles = indicadores.filter(i => i.pct_cumplimiento != null)
-  const meta = medibles.reduce((s, i) => s + i.meta_evaluable, 0)
   return {
     total_indicadores: indicadores.length,
     optimo: cuenta('ÓPTIMO'), adecuado: cuenta('ADECUADO'), riesgo: cuenta('RIESGO'), critico: cuenta('CRÍTICO'),
     sin_meta: cuenta(SIN_META), sin_dato: indicadores.filter(i => i.semaforo == null).length,
-    pct_promedio: meta > 0 ? medibles.reduce((s, i) => s + i.resultado, 0) / meta : null,
+    pct_promedio: promedioAcotado(indicadores.map(i => i.pct_cumplimiento)),
   }
 }
 
@@ -59,6 +60,10 @@ export function indicadoresAlCorte(lista, catalogo, claves, mes) {
     ;(indicadoresPorEje[ind.eje_codigo] ||= []).push({
       indicador_id: ind.id, indicador: ind.nombre, nivel_mir: ind.nivel_mir, area: ind.area_nombre,
       clave: claves[ind.id] || '—', ...acumularIndicador(ind, mes),
+      // Serie mensual del ejercicio para la trayectoria y la proyección del
+      // anexo: metas de enero a diciembre y resultados capturados (null = sin captura).
+      metasMes: Array.from({ length: 12 }, (_, i) => Number(ind.metas?.[i + 1]) || 0),
+      resMes: Array.from({ length: 12 }, (_, i) => ind.avances?.[i + 1] ? Number(ind.avances[i + 1].resultado) || 0 : null),
     })
   })
   const ejes = catalogo.map(e => ({

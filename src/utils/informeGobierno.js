@@ -4,6 +4,7 @@ import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato, conPorcentajes } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
+import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
   portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
@@ -212,16 +213,40 @@ export async function generarInformeGobierno({
     ctx.pendientes.push({ pag: '—', eje: '', logro: 'La agenda del tercer año', campo: 'Página omitida', marca: e?.message || String(e) })
   }
 
-  // Anexo estadístico: resumen de los indicadores y el detalle de cada eje.
+  // Anexo estadístico: resumen de los indicadores y el detalle de cada eje,
+  // por programa del PMD, con la proyección al cierre (informeProyeccion.js).
+  const mesCorte = corte?.mes || 8
+  const proyEje = {}, todosInds = []
+  for (const eje of ejes) {
+    const inds = indsDe(eje)
+    inds.forEach(i => { i.proy = proyectarIndicador(i, mesCorte) })
+    proyEje[eje.codigo] = resumenGrupo(inds)
+    todosInds.push(...inds)
+  }
+  const progPorId = Object.fromEntries(pmdProgramas.map(p => [p.programa_id, p]))
+  // Programas de un eje: los del Plan en ese eje y los de sus indicadores (si
+  // SIMA asignó uno de otro eje), en el orden del Plan; al final, los
+  // indicadores sin programa. Cada indicador aparece una sola vez.
+  const programasDe = eje => {
+    const inds = indsDe(eje), grupos = new Map()
+    ;(pmdPorEje[eje.codigo] || []).forEach(p => grupos.set(p.programa_id, { numero: p.numero ?? 0, nombre: p.programa_nombre, inds: [] }))
+    inds.forEach(i => {
+      const id = progDe[i.indicador_id]
+      const k = id != null && progPorId[id] ? id : 'sin'
+      if (!grupos.has(k)) grupos.set(k, k === 'sin' ? { numero: null, nombre: 'Indicadores sin programa del Plan asignado', inds: [] } : { numero: progPorId[k].numero ?? 0, nombre: progPorId[k].programa_nombre, inds: [] })
+      grupos.get(k).inds.push(i)
+    })
+    return [...grupos.values()].sort((a, b) => (a.numero == null) - (b.numero == null) || (a.numero ?? 0) - (b.numero ?? 0))
+  }
   entradas.push({
     label: 'Indicadores de desempeño por eje', anexo: true,
     page: resumenEjecutivo(doc, ctx, {
-      ejes, catalogo, corteTexto,
+      ejes, catalogo, corteTexto, proyEje, total: resumenGrupo(todosInds),
       pmdTotal: pmdProgramas.length,
       pmdConAvance: pmdProgramas.filter(p => (p.indicadores_con_avance || 0) > 0).length,
     }),
   })
-  for (const eje of ejes) resultadosEje(doc, ctx, datos[eje.codigo], indsDe(eje), pmdPorEje[eje.codigo])
+  for (const eje of ejes) resultadosEje(doc, ctx, datos[eje.codigo], indsDe(eje), programasDe(eje), mesCorte, corteTexto.largo)
   entradas.push({ label: 'Nota metodológica y glosario', anexo: true, page: notaMetodologica(doc, ctx, corteTexto.largo) })
   // Solo en el borrador: lista de textos de plantilla que faltan por capturar.
   if (borrador) {

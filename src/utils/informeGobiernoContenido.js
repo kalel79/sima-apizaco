@@ -151,10 +151,11 @@ export const MENSAJE_LEMA = '¡Por un mejor futuro!'
 // por la fecha de corte de los indicadores.
 export const NOTA_METODOLOGICA = [
   'Cada área municipal tiene indicadores con una meta programada mes a mes. El avance de un indicador es su resultado acumulado dividido entre su meta acumulada, expresado en porcentaje.',
-  'El avance puede superar el 100 % cuando el resultado acumulado rebasa la meta programada al corte. Se publica tal como resulta, sin topes ni ajustes.',
+  'El avance de un indicador puede superar el 100 % cuando el resultado acumulado rebasa la meta programada al corte. Se publica tal como resulta, sin ajustes.',
   'El semáforo clasifica ese avance en cuatro niveles: óptimo (110 % o más), adecuado (de 90 a 109 %), riesgo (de 70 a 89 %) y crítico (menos de 70 %).',
   'Un indicador aparece «sin meta» cuando no tiene meta programada al corte, aunque reporte resultado: no se califica ni entra en los promedios. Aparece «sin dato» cuando el área no ha reportado resultado.',
-  'El avance promedio de un eje o de un área es la suma de los resultados entre la suma de las metas de sus indicadores con meta.',
+  'El avance promedio de un programa, un área, un eje o del Informe es el promedio del avance de sus indicadores evaluables, con un tope de 150 % por indicador: así no se mezclan unidades distintas y un indicador sobrecumplido no compensa a otro rezagado.',
+  'La proyección al 31 de diciembre suma lo ya logrado y el ritmo de los tres meses previos al corte (resultado entre meta programada) aplicado a las metas de los meses que faltan. El rango probable, de 80 %, se calcula con la variación mensual del indicador; su confianza es alta, media o baja según qué tan regular ha sido. No se proyectan los indicadores sin meta, los de Fin y Propósito, que se miden al cierre, ni los que tienen menos de tres meses con captura. La proyección es una estimación estadística: no sustituye el resultado del ejercicio.',
   'Los logros corresponden al periodo del Informe. Los beneficiarios y la inversión se informan por logro; los beneficiarios no se suman entre logros, porque una misma persona puede recibir varios.',
   'Las cifras de los indicadores corresponden al corte del {corte} y provienen del Sistema de Información Municipal de Avance (SIMA).',
 ]
@@ -166,6 +167,8 @@ export const GLOSARIO = [
   ['Eje', 'Cada uno de los grandes temas en que se organiza el trabajo del gobierno municipal.'],
   ['Logro', 'Acción concreta que un área reporta como resultado destacado del periodo, con su evidencia.'],
   ['Corte', 'Fecha en que se cierran las cifras para elaborar el Informe.'],
+  ['Evaluable', 'Indicador con meta programada y resultado al corte: el que se califica con el semáforo.'],
+  ['Proyección al cierre', 'Estimación del avance al 31 de diciembre si el indicador mantiene el ritmo de sus tres meses más recientes.'],
   ['SIMA', 'Sistema de Información Municipal de Avance: plataforma del Ayuntamiento donde las áreas capturan sus resultados y evidencias.'],
 ]
 
