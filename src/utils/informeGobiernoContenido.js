@@ -114,6 +114,59 @@ export const DESTACADOS_CON_FOTOS = [
   42, // INAFED: entrega del reconocimiento y mesa de revisión
 ]
 
+// ── Hacienda municipal: finanzas del periodo ─────────────────────────────────
+// Segunda página de «Hacienda municipal». Cada dato es de Tesorería: lo que
+// vale null se publica como «Pendiente de Tesorería» en el borrador y detiene
+// la versión final. Los ingresos propios salen de INGRESOS_PROPIOS.
+// Montos en pesos. Encargo 3 de 4, fase 1 (8 dic 2026).
+export const HACIENDA = {
+  periodo: 'Septiembre de 2025 a agosto de 2026',
+  // Ingresos del periodo por fuente (además de los propios).
+  ingresos: [
+    ['Participaciones federales y estatales', null],
+    ['Aportaciones federales: FAISM', null],
+    ['Aportaciones federales: FORTAMUN', null],
+    ['Convenios y otros ingresos', null],
+  ],
+  // Presupuesto del ejercicio 2026 (enero a diciembre).
+  presupuesto: {
+    anio: 2026,
+    aprobado: null,
+    modificado: null,
+    // Tesorería, logro #55: «Al 31 de agosto de 2026 se había ejercido el 73 %
+    // del presupuesto aprobado, equivalente a $301,005,909.17».
+    ejercido: 301005909.17, ejercidoCorte: '31 de agosto de 2026', ejercidoPct: 73,
+  },
+  // Egresos ejercidos por capítulo del gasto, al mismo corte.
+  egresos: [
+    ['1000', 'Servicios personales', null],
+    ['2000', 'Materiales y suministros', null],
+    ['3000', 'Servicios generales', null],
+    ['4000', 'Transferencias, asignaciones, subsidios y otras ayudas', null],
+    ['5000', 'Bienes muebles, inmuebles e intangibles', null],
+    ['6000', 'Inversión pública', null],
+    ['9000', 'Deuda pública', null],
+  ],
+  // Saldo de la deuda pública al 31 de agosto de 2026 (0 si no hay deuda).
+  deuda: null,
+  // Si la recaudación de CAPAMA ($79.76 millones) forma parte o no de los
+  // ingresos propios del Ayuntamiento. Texto de una o dos frases.
+  notaCapama: null,
+  fuente: 'Fuente: Tesorería Municipal.',
+}
+export const PENDIENTE_TESORERIA = 'Pendiente de Tesorería'
+
+// Resumen de inversión, junto a los diez logros. {logros}, {conInversion},
+// {sinInversion} y {total} se calculan al generar el Informe.
+export const RESUMEN_INVERSION = {
+  titulo: 'La inversión del año por eje',
+  entradilla: 'De los {logros} logros que se informan, {conInversion} reportan inversión: {total} en total. La tabla muestra cómo se distribuye entre los ejes de gobierno.',
+  nota: 'Los {sinInversion} logros restantes no tienen un monto de inversión asociado: son servicios, trámites, gestiones y acciones de operación ordinaria. La inversión de las y los integrantes del Cabildo se presenta en sus páginas y no se suma aquí.',
+}
+
+// Nota de la página «Honorable Cabildo de Apizaco» (decisión del 8 dic 2026).
+export const CABILDO_NOTA_FICHAS = 'Las fichas corresponden a las y los integrantes que registraron acciones al corte.'
+
 // Logro estelar de «El segundo año en diez logros» (id de la acción;
 // decisión del 8 dic 2026: el alumbrado público). Debe estar entre los diez
 // marcados; si no, se usa la regla general (el primero que abre su eje).

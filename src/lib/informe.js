@@ -63,7 +63,7 @@ export async function getAreasInforme() {
 // (el trigger ignora los de otro rol).
 export const CAMPOS_LOGRO = ['cifra_valor', 'cifra_etiqueta', 'lugar', 'pie_foto', 'tema']
 
-function filaDesdeForm(f, { conLogro, conDestacados }) {
+function filaDesdeForm(f, { conLogro, conDestacados, conFuente }) {
   const vinculada = !!f.indicador_id
   const fila = {
     coordinacion:  f.coordinacion?.trim() || null,
@@ -78,6 +78,8 @@ function filaDesdeForm(f, { conLogro, conDestacados }) {
     tiene_video:   !!f.tiene_video,
   }
   if (conLogro) CAMPOS_LOGRO.forEach(k => { fila[k] = f[k]?.trim() || null })
+  // Fondo de financiamiento (fase_informe_53): solo tiene sentido con inversión.
+  if (conFuente) fila.fuente_financiamiento = (fila.monto > 0 && f.fuente_financiamiento?.trim()) || null
   if (conDestacados) {
     fila.destacado_eje = !!f.destacado_eje
     fila.destacado_informe = !!f.destacado_informe
@@ -92,7 +94,8 @@ export async function guardarAccion({ id, informeId, areaId, form, accion, esPla
   const hayColumnas = !!accion && 'cifra_valor' in accion
   const conLogro = hayColumnas || CAMPOS_LOGRO.some(k => form[k]?.trim())
   const conDestacados = esPlaneacion && (hayColumnas || form.destacado_eje || form.destacado_informe)
-  const fila = filaDesdeForm(form, { conLogro, conDestacados })
+  const conFuente = (!!accion && 'fuente_financiamiento' in accion) || !!form.fuente_financiamiento?.trim()
+  const fila = filaDesdeForm(form, { conLogro, conDestacados, conFuente })
   const q = id
     ? supabase.from('informe_acciones').update(fila).eq('id', id)
     : supabase.from('informe_acciones').insert({ ...fila, informe_id: informeId, area_id: areaId })

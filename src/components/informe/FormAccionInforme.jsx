@@ -8,6 +8,7 @@ const VACIO = {
   coordinacion: '', vinculada: true, indicador_id: '', justificacion: '', accion: '',
   fecha: '', monto: '', beneficiarios: '', descripcion: '', tiene_foto: false, tiene_video: false,
   cifra_valor: '', cifra_etiqueta: '', lugar: '', pie_foto: '', tema: '', destacado_eje: false, destacado_informe: false,
+  fuente_financiamiento: '',
 }
 
 const sel = {
@@ -25,6 +26,7 @@ export function formDesdeAccion(a) {
     cifra_valor: a.cifra_valor || '', cifra_etiqueta: a.cifra_etiqueta || '', lugar: a.lugar || '',
     pie_foto: a.pie_foto || '', tema: a.tema || '',
     destacado_eje: !!a.destacado_eje, destacado_informe: !!a.destacado_informe,
+    fuente_financiamiento: a.fuente_financiamiento || '',
   }
 }
 
@@ -132,6 +134,13 @@ export default function FormAccionInforme({ informe, areaId, indicadores, accion
         El monto ejercido es obligatorio y debe estar proporcionado o conciliado con la Tesorería Municipal.
         Si la acción no implicó gasto, captura 0.
       </div>
+      {Number(f.monto) > 0 && (
+        <div style={{ marginTop: '0.75rem' }}>
+          <Input label="Fondo o fuente de financiamiento (opcional)" value={f.fuente_financiamiento} maxLength={120}
+            placeholder="Ej. FAISM, ingresos propios, convenio con el Gobierno del Estado"
+            onChange={e => set('fuente_financiamiento', e.target.value)} />
+        </div>
+      )}
 
       <div style={{ marginTop: '0.75rem' }}>
         <Input textarea rows={4} label="Descripción — con datos concretos: cifras, fechas, programas e instituciones participantes"

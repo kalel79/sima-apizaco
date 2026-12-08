@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_NOTA_FICHAS, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -331,13 +331,16 @@ export function indice(doc, ctx, entradas, pagina = 2) {
     trazo(doc, [200, 190, 188]); doc.setLineWidth(0.25); doc.setLineDashPattern([0.3, 1.2], 0)
     doc.line(x + tw + 3, y - 0.6, W - ML - doc.getTextWidth(pn) - 3, y - 0.6)
     doc.setLineDashPattern([], 0)
-    y += 9.2
+    y += 8.4
   }
-  entradas.filter(e => !e.cod && !e.anexo).forEach(e => fila(e, false))
+  entradas.filter(e => !e.cod && !e.anexo && !e.cierre).forEach(e => fila(e, false))
   y += 4
   versalitas(doc, 'Ejes Rectores, Ejes Transversales y ejes adicionales', ML, y, { color: GUINDA })
   y += 9
   entradas.filter(e => e.cod).forEach(e => fila(e, true))
+  // Lo que cierra los ejes (la agenda del tercer año) va tras ellos, como en el documento.
+  const cierre = entradas.filter(e => e.cierre)
+  if (cierre.length) { y += 4; cierre.forEach(e => fila(e, false)) }
   const anexos = entradas.filter(e => e.anexo)
   if (anexos.length) {
     y += 4
@@ -705,7 +708,7 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   y = apertura(doc, y + 4, 'H. Ayuntamiento de Apizaco · 2024 – 2027', SEC_CABILDO)
   const foto = ctx.imgs.fotoCabildo
   if (foto) {
-    const RATIO_PLENO = 3, fh = CW / RATIO_PLENO
+    const RATIO_PLENO = 3.5, fh = CW / RATIO_PLENO
     doc.addImage(recortarFoto(foto.el, RATIO_PLENO, 1800, { x: 0.5, y: 0.15 }), 'JPEG', ML, y - 3, CW, fh, 'fotoCabildo', 'FAST')
     fuente(doc, F.SERIF, 'italic', T.PIE, SUB)
     doc.text('Integrantes del Honorable Cabildo de Apizaco, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
@@ -720,13 +723,20 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   y += 4.5
   // Cada integrante ocupa una sola página: su folio se conoce de antemano.
   // Quien no tiene página propia aparece con la celda de página vacía.
-  const filas = indice.map(([cargo, nombre, adscripcion, i]) => [cargo, nombre, adscripcion, i >= 0 ? String(page + 1 + i) : ''])
+  // Una sola lista del Cabildo: el Presidente Municipal encabeza la integración.
+  const filas = [[CABILDO[0][0], CABILDO[0][1], 'Preside el Honorable Cabildo', ''],
+    ...indice.map(([cargo, nombre, adscripcion, i]) => [cargo, nombre, adscripcion, i >= 0 ? String(page + 1 + i) : ''])]
   faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'Sin acciones capturadas: no lleva página propia' }))
   tabla(doc, ctx, SEC_CABILDO, GUINDA, {
     startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisión o comunidad', 'Página']], body: filas,
     styles: { cellPadding: { top: 0.6, bottom: 0.6, left: 2.5, right: 2.5 } },
     columnStyles: { 0: { cellWidth: 40, textColor: SUB }, 1: { cellWidth: 47, fontStyle: 'bold' }, 3: { cellWidth: 14, halign: 'center' } },
   })
+  if (faltantes.length) {
+    const yN = doc.lastAutoTable.finalY + 4.5
+    fuente(doc, F.SERIF, 'italic', T.PIE, SUB); doc.text(CABILDO_NOTA_FICHAS, ML, yN)
+    if (yN > PIE) throw new Error('La página de presentación del Cabildo no cupo en una hoja.')
+  }
   // Si la tabla no cupo en la página, los folios anunciados ya no valen.
   if (doc.getNumberOfPages() !== page) throw new Error('La página de presentación del Cabildo no cupo en una hoja.')
   for (const f of fichas) paginaCabildo(doc, ctx, f)
@@ -1364,7 +1374,13 @@ function cifraDe(a) {
   if (a.beneficiarios > 0) return { v: num(a.beneficiarios), l: 'personas beneficiadas' }
   return null
 }
-const inversionDe = a => a.monto != null && Number(a.monto) > 0 ? { v: pesos(a.monto), l: 'Inversión' } : null
+// Con fondo de financiamiento (fase 53), el rótulo lo nombra: «Inversión · FAISM».
+const inversionDe = a => {
+  if (!(a.monto != null && Number(a.monto) > 0)) return null
+  const f = String(a.fuente_financiamiento || '').trim()
+  return { v: pesos(a.monto), l: f ? `Inversión · ${f}` : 'Inversión', f }
+}
+const inversionTexto = inv => `Inversión: ${inv.v}${inv.f ? ` (${inv.f})` : ''}`
 // Si la infografía ya muestra la cifra protagonista, la columna no la repite.
 // Si la cifra principal es el mismo monto que la inversión, se publica una
 // sola vez, con el rótulo más descriptivo.
@@ -1875,7 +1891,7 @@ function medirRenglon(doc, a) {
   const inv = inversionDe(a), ci = cifraDe(a)
   const mismo = ci && inv && ci.v === inv.v
   const nRef = refDe(a) ? 1 : 0
-  const extras = [a.area, a.lugar, ci && `${ci.v} ${ci.l}`.trim(), inv && !mismo && `Inversión: ${inv.v}`].filter(Boolean).join('  ·  ')
+  const extras = [a.area, a.lugar, ci && `${ci.v} ${ci.l}`.trim(), inv && !mismo && inversionTexto(inv)].filter(Boolean).join('  ·  ')
   const tMeta = lineas(doc, extras, cw, F.SANS, 'normal', T.PIE)
   const lhT = altoLinea(T.CUERPO, 1.25), lhD = altoLinea(T.TABLA, 1.4), lhM = altoLinea(T.PIE, 1.35)
   return { renglon: true, cw, tTit, tDesc, tMeta, lhT, lhD, lhM, alto: tTit.length * lhT + 1 + tDesc.length * lhD + 1.5 + (tMeta.length + nRef) * lhM + 4 }
@@ -1936,7 +1952,7 @@ async function aperturaLogros(doc, ctx, d, a, fotos, acciones, y, indiceLateral,
   // Retícula: foto o infografía y texto a 4 columnas; resultados del eje a 2.
   const mw = W4, sx = colX(4), sw = W2
   const invA = inversionDe(a)
-  const tMeta = lineas(doc, [metaAccion(a), invA && `Inversión: ${invA.v}`].filter(Boolean).join('  ·  '), CW, F.SANS, 'normal', T.PIE)
+  const tMeta = lineas(doc, [metaAccion(a), invA && inversionTexto(invA)].filter(Boolean).join('  ·  '), CW, F.SANS, 'normal', T.PIE)
   fuente(doc, F.SANS, 'normal', T.PIE, col)
   tMeta.forEach(l => { doc.text(l, ML, y); y += altoLinea(T.PIE, 1.35) })
   if (refDe(a)) { ponerRef(doc, ctx, a, ML, y, col); y += altoLinea(T.PIE, 1.35) }
@@ -2467,6 +2483,7 @@ function tarjetaLogro(a) {
 export async function diezLogros(doc, ctx, logros, ejesDatos) {
   const n = logros.length, enLetra = NUM_LETRA[n] || String(n)
   const titulo = n >= 2 ? `El segundo año en ${enLetra} logros` : 'El logro del año'
+  ctx.tituloLogros = titulo
   let y = nuevaPagina(doc, ctx, titulo)
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, PERIODO_LARGO, titulo) - 6.5
@@ -2634,7 +2651,7 @@ export function ingresosPropios(doc, ctx) {
   const DORADO_OSC = [150, 116, 60]
   let y = nuevaPagina(doc, ctx, SECCION)
   const page = doc.getNumberOfPages()
-  y = apertura(doc, y + 4, `Hacienda municipal · ${PERIODO_CORTO}`, 'Ingresos propios') - 2
+  y = apertura(doc, y + 4, `Ingresos propios · ${PERIODO_CORTO}`, SECCION) - 2
   const mill = v => `$${(v / 1e6).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
   const tanto = v => `${(v * 100).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${PCT}`
   const per = IP.periodos, n = per.length
@@ -2725,6 +2742,119 @@ export function ingresosPropios(doc, ctx) {
   const nota = lineas(doc, IP.nota, CW, F.SANS, 'normal', T.NOTA)
   nota.forEach((l, i) => doc.text(l, ML, y + 4.5 + i * 3))
   if (y + 4.5 + nota.length * 3 > PIE) throw new Error('La página «Ingresos propios» no cabe en una hoja: hay que acortar el texto.')
+  return page
+}
+
+// ── Hacienda municipal: finanzas del periodo ─────────────────────────────────
+// Segunda página de la sección: ingresos por fuente, presupuesto del ejercicio,
+// egresos por capítulo, deuda y la nota sobre CAPAMA. Lo que Tesorería no ha
+// entregado se publica como «Pendiente de Tesorería» y detiene la versión final
+// (faltantesHacienda).
+export function faltantesHacienda() {
+  const H = HACIENDA, f = []
+  H.ingresos.forEach(([n, v]) => { if (v == null) f.push(`Ingresos: ${n}`) })
+  if (H.presupuesto.aprobado == null) f.push('Presupuesto aprobado')
+  if (H.presupuesto.modificado == null) f.push('Presupuesto modificado')
+  H.egresos.forEach(([c, n, v]) => { if (v == null) f.push(`Egresos: capítulo ${c}`) })
+  if (H.deuda == null) f.push('Deuda pública')
+  if (!H.notaCapama) f.push('Nota sobre los ingresos de CAPAMA')
+  return f
+}
+
+export function haciendaFinanzas(doc, ctx) {
+  const H = HACIENDA, SECCION = 'Hacienda municipal', PEND = PENDIENTE_TESORERIA
+  let y = nuevaPagina(doc, ctx, SECCION)
+  const page = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, `Hacienda municipal · ${PERIODO_CORTO}`, 'Finanzas del periodo') - 2
+  const faltan = faltantesHacienda()
+  if (faltan.length) ctx.pendientes.push({ pag: page, eje: '', logro: SECCION, campo: 'Datos de Tesorería', marca: `${PEND}: ${faltan.join('; ')}.` })
+  const monto = v => v == null ? PEND : pesos(v)
+  // Celdas pendientes en cursiva gris; la fila de total, en negritas.
+  const estilo = (filaTotal) => data => {
+    if (data.section !== 'body') return
+    if (data.cell.raw === PEND) { data.cell.styles.fontStyle = 'italic'; data.cell.styles.textColor = SUB }
+    if (filaTotal != null && data.row.index === filaTotal) { if (data.cell.raw !== PEND) data.cell.styles.fontStyle = 'bold' }
+  }
+  const COMPACTA = { cellPadding: { top: 1.5, bottom: 1.5, left: 2.5, right: 2.5 } }
+  const subtitulo = t => { versalitas(doc, t, ML, y, { color: GUINDA }); y += 3 }
+
+  // 1) Ingresos por fuente: los propios salen del mismo dato de la página anterior.
+  const propios = INGRESOS_PROPIOS.periodos[INGRESOS_PROPIOS.periodos.length - 1][1]
+  const ing = [['Ingresos propios', propios], ...H.ingresos]
+  const totalIng = ing.some(r => r[1] == null) ? null : ing.reduce((t, r) => t + r[1], 0)
+  subtitulo(`Ingresos del periodo por fuente · ${H.periodo.toLowerCase()}`)
+  y = tabla(doc, ctx, SECCION, GUINDA, {
+    startY: y, styles: COMPACTA, head: [['Fuente', 'Monto']], body: [...ing.map(([n, v]) => [n, monto(v)]), ['Total de ingresos', monto(totalIng)]],
+    columnStyles: { 1: { cellWidth: 52, halign: 'right' } }, didParseCell: estilo(ing.length),
+  }) + 7
+
+  // 2) Presupuesto del ejercicio.
+  const P = H.presupuesto
+  subtitulo(`Presupuesto de egresos ${P.anio}`)
+  y = tabla(doc, ctx, SECCION, GUINDA, {
+    startY: y, styles: COMPACTA, head: [['Aprobado', 'Modificado', `Ejercido al ${P.ejercidoCorte}`]],
+    body: [[monto(P.aprobado), monto(P.modificado), `${pesos(P.ejercido)} (${P.ejercidoPct}${PCT} del aprobado)`]],
+    columnStyles: { 0: { halign: 'center' }, 1: { halign: 'center' }, 2: { halign: 'center' } }, didParseCell: estilo(),
+  }) + 7
+
+  // 3) Egresos ejercidos por capítulo del gasto.
+  const totalEg = H.egresos.some(r => r[2] == null) ? null : H.egresos.reduce((t, r) => t + r[2], 0)
+  subtitulo(`Egresos ejercidos por capítulo del gasto · al ${P.ejercidoCorte}`)
+  y = tabla(doc, ctx, SECCION, GUINDA, {
+    startY: y, styles: COMPACTA, head: [['Capítulo', 'Concepto', 'Ejercido']],
+    body: [...H.egresos.map(([c, n, v]) => [c, n, monto(v)]), ['', 'Total de egresos ejercidos', monto(totalEg)]],
+    columnStyles: { 0: { cellWidth: 20, halign: 'center' }, 2: { cellWidth: 52, halign: 'right' } }, didParseCell: estilo(H.egresos.length),
+  }) + 7
+
+  // 4) Deuda pública y nota sobre CAPAMA.
+  subtitulo('Deuda pública')
+  y += 2.5
+  const deuda = H.deuda == null ? PEND : H.deuda === 0 ? 'El municipio no tiene deuda pública contratada al 31 de agosto de 2026.' : `Saldo de la deuda pública al 31 de agosto de 2026: ${pesos(H.deuda)}.`
+  fuente(doc, F.SANS, H.deuda == null ? 'italic' : 'normal', T.CUERPO, H.deuda == null ? SUB : [58, 46, 48]); doc.text(deuda, ML, y)
+  y += 9
+  subtitulo('Ingresos de CAPAMA')
+  y += 2.5
+  const capama = lineas(doc, H.notaCapama || PEND, CW, F.SANS, H.notaCapama ? 'normal' : 'italic', T.CUERPO)
+  fuente(doc, F.SANS, H.notaCapama ? 'normal' : 'italic', T.CUERPO, H.notaCapama ? [58, 46, 48] : SUB)
+  capama.forEach(l => { doc.text(l, ML, y); y += altoLinea(T.CUERPO, 1.45) })
+  y += 4
+  relleno(doc, DORADO); doc.rect(ML, y, 22, 0.6, 'F')
+  fuente(doc, F.SANS, 'normal', T.NOTA, SUB); doc.text(H.fuente, ML, y + 4.5)
+  if (doc.getNumberOfPages() !== page || y + 4.5 > PIE) throw new Error('La página «Finanzas del periodo» no cabe en una hoja.')
+  return page
+}
+
+// ── La inversión del año por eje ─────────────────────────────────────────────
+// Junto a los diez logros: por eje, los logros, cuántos reportan inversión y su
+// monto. Suma lo mismo que los pies de las portadas de eje (sin el Cabildo).
+// `filas`: [{ d (datos del eje), logros, conInversion, monto }]
+export function resumenInversion(doc, ctx, filas) {
+  const R = RESUMEN_INVERSION, SECCION = R.titulo
+  let y = nuevaPagina(doc, ctx, SECCION)
+  const page = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, PERIODO_LARGO, R.titulo)
+  const tot = filas.reduce((t, f) => ({ logros: t.logros + f.logros, con: t.con + f.conInversion, monto: t.monto + f.monto }), { logros: 0, con: 0, monto: 0 })
+  const llenar = t => t.replace(/\{(\w+)\}/g, (m, k) => ({ logros: num(tot.logros), conInversion: num(tot.con), sinInversion: num(tot.logros - tot.con), total: pesos(tot.monto) })[k] ?? m)
+  y = parrafos(doc, ctx, [llenar(R.entradilla)], y, { seccion: SECCION }) + 2
+  const pct = v => tot.monto > 0 ? `${(v / tot.monto * 100).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${PCT}` : '—'
+  const body = [
+    ...filas.map(f => [f.d.kick, f.d.nombre, num(f.logros), num(f.conInversion), f.monto > 0 ? pesos(f.monto) : '—', f.monto > 0 ? pct(f.monto) : '—']),
+    ['', 'Total', num(tot.logros), num(tot.con), pesos(tot.monto), pct(tot.monto)],
+  ]
+  y = tabla(doc, ctx, SECCION, GUINDA, {
+    startY: y, head: [['Eje', 'Nombre', 'Logros', 'Con inversión', 'Inversión reportada', '% del total']], body,
+    columnStyles: { 0: { cellWidth: 26, fontStyle: 'bold' }, 2: { cellWidth: 16, halign: 'center' }, 3: { cellWidth: 21, halign: 'center' }, 4: { cellWidth: 34, halign: 'right' }, 5: { cellWidth: 19, halign: 'right' } },
+    didParseCell: data => {
+      if (data.section !== 'body') return
+      if (data.row.index === filas.length) data.cell.styles.fontStyle = 'bold'
+      else if (data.column.index === 0) data.cell.styles.textColor = colorTexto(hexARgb(filas[data.row.index].d.color))
+    },
+  }) + 6
+  relleno(doc, DORADO); doc.rect(ML, y, 22, 0.6, 'F')
+  const nota = lineas(doc, llenar(R.nota), CW, F.SANS, 'normal', T.NOTA)
+  fuente(doc, F.SANS, 'normal', T.NOTA, SUB)
+  nota.forEach((l, i) => doc.text(l, ML, y + 4.5 + i * 3))
+  if (doc.getNumberOfPages() !== page) throw new Error('«La inversión del año por eje» no cabe en una hoja.')
   return page
 }
 

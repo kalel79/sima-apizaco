@@ -7,9 +7,9 @@ import { revisarContinuidad } from './informeContinuidad.js'
 import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
-  portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
+  portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, accionesCabildo, gabinete,
   presentacionAnexo, resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, MAX_LOGROS_INFORME, pies, datosEje,
-  ingresosPropios, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
+  ingresosPropios, haciendaFinanzas, faltantesHacienda, resumenInversion, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
 
 // Colores de eje propios del Informe: el azul del Eje 5 y el naranja de
@@ -77,6 +77,9 @@ export async function generarInformeGobierno({
     const pend = pendientesCabildo(delCabildo)
     if (pend.length) throw new Error(`«Acciones del H. Cabildo» tiene ${pend.length} pendiente(s): ${pend.slice(0, 8).join('; ')}${pend.length > 8 ? '…' : ''}.`)
   }
+  // Hacienda municipal: la versión final no se publica con datos de Tesorería pendientes.
+  const faltaHacienda = faltantesHacienda()
+  if (!borrador && faltaHacienda.length) throw new Error(`«Hacienda municipal» tiene ${faltaHacienda.length} dato(s) pendiente(s) de Tesorería: ${faltaHacienda.slice(0, 6).join('; ')}${faltaHacienda.length > 6 ? '…' : ''}.`)
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true })
   const imgs = await prepararRecursos(doc)
   // ?debugLayout=1 dibuja el contorno de cada logro (rojo) y el espacio libre
@@ -119,10 +122,24 @@ export async function generarInformeGobierno({
   // eje, sin criterio; con menos, la página sale incompleta. Se avisa.
   const marcados = acciones.filter(a => a.destacado_informe).length
   if (marcados !== MAX_LOGROS_INFORME) ctx.pendientes.push({ pag: '—', eje: '', logro: 'El segundo año en diez logros', campo: 'Logros marcados', marca: `Hay ${marcados} logros marcados para los diez logros; deben ser ${MAX_LOGROS_INFORME}.` })
-  if (logros.length) entradas.push({ label: 'Los logros del año', page: await diezLogros(doc, ctx, logros, datos) })
-  entradas.push({ label: 'Integrantes del H. Cabildo', page: cabildo(doc, ctx) })
-  // Hacienda municipal: ingresos propios del periodo contra los años anteriores.
-  entradas.push({ label: 'Ingresos propios', page: ingresosPropios(doc, ctx) })
+  if (logros.length) {
+    const pag = await diezLogros(doc, ctx, logros, datos)
+    entradas.push({ label: ctx.tituloLogros, page: pag })
+  }
+  // Junto a los diez logros, la inversión del año por eje (lo mismo que suman
+  // los pies de las portadas; el Cabildo va aparte).
+  const filasInversion = ejes.map(e => {
+    const accs = acciones.filter(a => a.eje_codigo === e.codigo)
+    const con = accs.filter(a => Number(a.monto) > 0)
+    return { d: datos[e.codigo], logros: accs.length, conInversion: con.length, monto: con.reduce((t, a) => t + Number(a.monto), 0) }
+  }).filter(f => f.logros)
+  entradas.push({ label: 'La inversión del año por eje', page: resumenInversion(doc, ctx, filasInversion) })
+  // Fondo de financiamiento: opcional, pero el borrador lista quién no lo tiene.
+  const sinFondo = acciones.filter(a => Number(a.monto) > 0 && !String(a.fuente_financiamiento || '').trim())
+  if (sinFondo.length) ctx.pendientes.push({ pag: '—', eje: '', logro: 'Fondo de financiamiento', campo: 'Logros con inversión', marca: `${sinFondo.length} logros con inversión sin fondo de financiamiento: ${sinFondo.map(a => '#' + a.id).join(', ')}.` })
+  // Hacienda municipal: ingresos propios y finanzas del periodo.
+  entradas.push({ label: 'Hacienda municipal', page: ingresosPropios(doc, ctx) })
+  haciendaFinanzas(doc, ctx)
   entradas.push({ label: 'Gabinete Municipal', page: gabinete(doc, ctx) })
   // Después del Gabinete: portadilla y una página por integrante, en orden protocolario.
   // La Sindicatura es integrante del Cabildo y, a la vez, área del eje
@@ -208,7 +225,7 @@ export async function generarInformeGobierno({
   const pagsAntes = doc.getNumberOfPages()
   try {
     ctx.pagAgenda = await agendaTercerAnio(doc, ctx, ejes.map(e => datos[e.codigo]), metasAgenda)
-    entradas.push({ label: 'La agenda del tercer año', page: ctx.pagAgenda })
+    entradas.push({ label: 'La agenda del tercer año', page: ctx.pagAgenda, cierre: true })
   } catch (e) {
     if (!borrador) throw e
     ctx.pagAgenda = null
