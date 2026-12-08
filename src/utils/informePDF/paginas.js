@@ -1202,9 +1202,9 @@ export function resultadosEje(doc, ctx, d, indicadores, programas = [], mes = 8,
   }
 
   // ── Ficha de cada programa con sus indicadores ──
-  const IX = ML, IW = 66, AX = ML + 86, TX = ML + 92, TW = 46, CX = W - ML
+  const IX = ML, IW = 60, UX = ML + 63, AX = ML + 106, TX = ML + 110, TW = 32, CX = W - ML
   const cabInd = yy => {
-    versalitas(doc, 'Indicador', IX, yy); versalitas(doc, 'Al corte', AX, yy, { align: 'right' })
+    versalitas(doc, 'Indicador', IX, yy); versalitas(doc, 'Unidad · sentido', UX, yy); versalitas(doc, 'Al corte', AX, yy, { align: 'right' })
     versalitas(doc, `Ene → Dic`, TX, yy); versalitas(doc, 'Proyección al cierre', CX, yy, { align: 'right' })
     trazo(doc, TINTA); doc.setLineWidth(0.3); doc.line(ML, yy + 1.8, W - ML, yy + 1.8)
     return yy + 2.6
@@ -1225,7 +1225,7 @@ export function resultadosEje(doc, ctx, d, indicadores, programas = [], mes = 8,
     p.inds.forEach(ind => {
       const h = medirInd(doc, ind, IW)
       if (y + h > PIE) y = cabInd(nueva() + 4)
-      filaInd(doc, ind, y, h, { IX, IW, AX, TX, TW, CX, mes, col })
+      filaInd(doc, ind, y, h, { IX, IW, UX, AX, TX, TW, CX, mes, col })
       y += h
       trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(ML, y, W - ML, y)
     })
@@ -1242,14 +1242,22 @@ export function resultadosEje(doc, ctx, d, indicadores, programas = [], mes = 8,
 }
 
 function medirInd(doc, ind, IW) {
-  const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 3)
-  return Math.max(12, ln.length * 3.3 + 6.5)
+  const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 4)
+  return Math.max(12, ln.length * 3.3 + 6.5 + (pieInd(doc, ind, IW).length - 1) * 3)
 }
 
-function filaInd(doc, ind, y, h, { IX, IW, AX, TX, TW, CX, mes, col }) {
-  const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 3)
+// Clave y área del indicador, en el ancho de su columna.
+function pieInd(doc, ind, IW) {
+  return lineas(doc, `${ind.clave || '—'} · ${AREA_PUBLICADA[ind.area] || ind.area || '—'}`, IW, F.SANS, 'normal', T.ROTULO)
+}
+
+function filaInd(doc, ind, y, h, { IX, IW, UX, AX, TX, TW, CX, mes, col }) {
+  const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 4)
   fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); ln.forEach((l, k) => doc.text(l, IX, y + 3.6 + k * 3.3))
-  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`${ind.clave || '—'} · ${AREA_PUBLICADA[ind.area] || ind.area || '—'}`, IX, y + 3.6 + ln.length * 3.3)
+  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); pieInd(doc, ind, IW).forEach((l, k) => doc.text(l, IX, y + 3.6 + ln.length * 3.3 + k * 3))
+  // Unidad de medida y sentido del indicador (catálogo de la MIR).
+  fuente(doc, F.SANS, 'normal', T.TABLA, TINTA); doc.text(ind.unidad_medida || '—', UX, y + 3.8)
+  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(ind.sentido || '—', UX, y + 7)
   // Al corte: marca del semáforo, avance y resultado de la meta.
   if (ind.pct_cumplimiento != null) {
     fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); const t = pct(ind.pct_cumplimiento)

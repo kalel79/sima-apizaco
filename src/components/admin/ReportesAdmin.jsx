@@ -4,7 +4,7 @@ import {
   TreePine, Presentation, Search, FileText, FileSpreadsheet, FileBarChart2,
 } from 'lucide-react'
 import { generarPDF, generarExcel, generarExcelEjecutivo, generarPDFPiloto, generarExcelPiloto, generarExcelMetas } from '../../utils/reportes'
-import { getInformeActual, getAccionesInforme, getEjesCatalogo, descargarFotosAcciones, liberarFotosAcciones, getProgramaPorIndicador, getMetasAgenda, getBloquesInforme, getTextosEjeInforme, getFichasCabildo } from '../../lib/informe.js'
+import { getInformeActual, getAccionesInforme, getEjesCatalogo, descargarFotosAcciones, liberarFotosAcciones, getProgramaPorIndicador, getAtributosIndicador, getMetasAgenda, getBloquesInforme, getTextosEjeInforme, getFichasCabildo } from '../../lib/informe.js'
 import { esErrorDeChunk } from '../../lib/recargaVersion.js'
 import { indicadoresAlCorte, programasAlCorte, corteInforme } from '../../utils/informeIndicadores.js'
 import { revisarInforme } from '../../utils/informeRevision.js'
@@ -162,13 +162,14 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
     setGenStatus('cargando'); cerrarRevision()
     setAvance('Consultando los datos del Informe en SIMA…')
     try {
-      const [pmdVivo, claves, informe, catalogo, progDe, metasAgenda] = await conLimite(Promise.all([
+      const [pmdVivo, claves, informe, catalogo, progDe, metasAgenda, atributos] = await conLimite(Promise.all([
         getComparativoPMD(),
         getClavesIndicadores(),
         getInformeActual(),
         getEjesCatalogo(),
         getProgramaPorIndicador(),
         getMetasAgenda(AGENDA_ANIO, AGENDA_CLAVES),
+        getAtributosIndicador(),
       ]), 'la consulta de los datos del Informe')
       // Los indicadores del anexo se acumulan al cierre del periodo del Informe
       // (no al mes activo de SIMA) y desde el catálogo completo del ejercicio,
@@ -176,6 +177,8 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
       const corte = corteInforme(informe, anioActual, mesActual)
       const { ejes: ejesCorte, indicadoresPorEje: indsCorte } =
         indicadoresAlCorte(await conLimite(getMetasResultados(corte.anio), 'la consulta de los indicadores'), catalogo, claves, corte.mes)
+      // Unidad de medida y sentido, para las columnas del anexo.
+      Object.values(indsCorte).flat().forEach(i => Object.assign(i, atributos[i.indicador_id] || {}))
       const pmdProgramas = programasAlCorte(pmdVivo, indsCorte, progDe)
       const acciones = informe ? await conLimite(getAccionesInforme(informe.id, { soloIncluidas: true }), 'la consulta de los logros') : []
       setAvance('Preparando la descarga de las fotografías…')

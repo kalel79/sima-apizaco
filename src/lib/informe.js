@@ -419,6 +419,12 @@ export async function getProgramaPorIndicador() {
   return Object.fromEntries((data || []).filter(i => i.programa_pmd_id).map(i => [i.id, i.programa_pmd_id]))
 }
 
+// { indicador_id: { unidad_medida, sentido } } para las columnas del anexo.
+export async function getAtributosIndicador() {
+  const data = await paginarTodo(() => supabase.from('indicadores').select('id, unidad_medida, sentido').order('id'))
+  return Object.fromEntries((data || []).map(i => [i.id, { unidad_medida: i.unidad_medida, sentido: i.sentido }]))
+}
+
 // { clave: meta anual } de los indicadores de «La agenda del tercer año». La
 // meta anual es la fila `mes = 0` de `metas`. Si algo falla, la página sale sin
 // metas en lugar de tumbar el Informe.
