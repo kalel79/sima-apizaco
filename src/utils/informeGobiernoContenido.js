@@ -114,6 +114,11 @@ export const DESTACADOS_CON_FOTOS = [
   42, // INAFED: entrega del reconocimiento y mesa de revisión
 ]
 
+// Logro estelar de «El segundo año en diez logros» (id de la acción;
+// decisión del 8 dic 2026: el alumbrado público). Debe estar entre los diez
+// marcados; si no, se usa la regla general (el primero que abre su eje).
+export const LOGRO_ESTELAR = 183
+
 // Acciones del Cabildo que se publican sin monto y sin «sin erogación», y que
 // no detienen la versión final (id de la acción; decisión del 8 dic 2026).
 export const CABILDO_SIN_MONTO = [

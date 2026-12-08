@@ -8,7 +8,7 @@ import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
   portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
-  presentacionAnexo, resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, pies, datosEje,
+  presentacionAnexo, resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, MAX_LOGROS_INFORME, pies, datosEje,
   ingresosPropios, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
 
@@ -115,6 +115,10 @@ export async function generarInformeGobierno({
   entradas.push({ label: 'Presentación', page: presentacion(doc, ctx, catalogo) })
   entradas.push({ label: 'Mensaje del Presidente Municipal', page: mensajePresidente(doc, ctx) })
   const logros = logrosDelAnio(acciones, ordenEje)
+  // Los diez logros se eligen a mano: con más marcados se cortaría por orden de
+  // eje, sin criterio; con menos, la página sale incompleta. Se avisa.
+  const marcados = acciones.filter(a => a.destacado_informe).length
+  if (marcados !== MAX_LOGROS_INFORME) ctx.pendientes.push({ pag: '—', eje: '', logro: 'El segundo año en diez logros', campo: 'Logros marcados', marca: `Hay ${marcados} logros marcados para los diez logros; deben ser ${MAX_LOGROS_INFORME}.` })
   if (logros.length) entradas.push({ label: 'Los logros del año', page: await diezLogros(doc, ctx, logros, datos) })
   entradas.push({ label: 'Integrantes del H. Cabildo', page: cabildo(doc, ctx) })
   // Hacienda municipal: ingresos propios del periodo contra los años anteriores.

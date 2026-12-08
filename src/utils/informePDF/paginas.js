@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, ANEXO_PRESENTACION, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -2412,7 +2412,8 @@ export function revisarMaquetacion(ctx) {
 // ── Los logros del año ───────────────────────────────────────────────────────
 // Página inicial con los logros que Planeación marcó ("Va en los logros del
 // año"): uno principal a todo el ancho y hasta nueve en mosaico. El principal
-// es el primero que además abre su eje; si ninguno, el primero por eje y fecha.
+// es LOGRO_ESTELAR; si no está marcado, el primero que además abre su eje y,
+// si ninguno, el primero por eje y fecha.
 export const MAX_LOGROS_INFORME = 10
 const NUM_LETRA = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez']
 
@@ -2420,7 +2421,7 @@ export function logrosDelAnio(acciones, ordenEje = {}) {
   const ord = a => ordenEje[a.eje_codigo] ?? 99
   const sel = acciones.filter(a => a.destacado_informe)
     .sort((x, y) => ord(x) - ord(y) || (x.fecha || '').localeCompare(y.fecha || ''))
-  const principal = sel.find(a => a.destacado_eje && cifraDe(a)) || sel.find(a => cifraDe(a)) || sel[0]
+  const principal = sel.find(a => a.id === LOGRO_ESTELAR) || sel.find(a => a.destacado_eje && cifraDe(a)) || sel.find(a => cifraDe(a)) || sel[0]
   return principal ? [principal, ...sel.filter(a => a !== principal)].slice(0, MAX_LOGROS_INFORME) : []
 }
 
