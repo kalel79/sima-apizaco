@@ -173,6 +173,55 @@ export const CABILDO_PRESENTACION = [
   'El Gobierno Municipal expresa su reconocimiento a todas y todos los integrantes del Cabildo, cuya labor de representación, gestión y vigilancia contribuye a la vida institucional del municipio.',
 ]
 
+// ── Retos y pendientes por eje ──────────────────────────────────────────────
+// Bloque al cierre de cada eje, antes de la frase «Para 2027…». Textos
+// aprobados el 8 dic 2026 (encargo 3 de 4, fase 2), con los indicadores del
+// anexo en riesgo (70–89 %) y crítico (< 70 %) al 31 de agosto de 2026.
+// `evaluables` y las claves de `items` se cotejan con el anexo al generar: si
+// los datos cambian, el borrador lo avisa y la versión final se detiene.
+export const RETOS_TITULO = 'Retos y pendientes'
+export const RETOS_EJE = {
+  E1: { evaluables: 20, intro: 'Al corte, 4 de los 20 indicadores evaluables del eje están por debajo del 90 % de su meta:', items: [
+    ['E1-SP-C1-01', 'Policías certificados y capacitados: 8 de 13 programados (62 %, crítico).'],
+    ['E1-SP-A1.1-01', 'Policías certificados: 32 de 40 programados (80 %, en riesgo). La meta de 2027 es de 44.'],
+    ['E1-SP-A1.3-01', 'Policías evaluados con desempeño satisfactorio: 27 de 35 programados (77 %, en riesgo).'],
+    ['E1-JM-C2-01', 'Casos de justicia cívica y mediación resueltos en menos de 30 días: 31 de 36 (86 %, en riesgo).'],
+  ] },
+  E2: { evaluables: 17, intro: 'Al corte, 4 de los 17 indicadores evaluables del eje están por debajo del 90 % de su meta:', items: [
+    ['E2-DS-A6.3-01', 'Diagnóstico social y migratorio: 0 de 1 programado (crítico).'],
+    ['E2-DS-A6.4-01', 'Programas para migrantes y juventudes: 1 de 3 programados (33 %, crítico).'],
+    ['E2-FYD-A2.2-01', 'Convenios de coordinación interinstitucional en materia deportiva: 1 de 2 programados (50 %, crítico).'],
+    ['E2-DIF-A5.2-01', 'Cobertura en la entrega de productos lácteos: 105 de 120 programados (88 %, en riesgo).'],
+  ] },
+  E3: { evaluables: 6, intro: 'Al corte, 3 de los 6 indicadores evaluables del eje están por debajo del 90 % de su meta; otros 9 no tienen meta programada al corte:', items: [
+    ['E3-OP-A1.2-01', 'Avance en la modernización del rastro municipal: 0 de 50 % programado (crítico).'],
+    ['E3-IU-A2.1-01', 'Espacios públicos recuperados con acta de entrega: 27 de 32 programados (84 %, en riesgo). La meta de 2027 es de 27.'],
+    ['E3-IU-A2.3-01', 'Mantenimiento integral de áreas verdes y espacios públicos: 5 de 6 acciones programadas (83 %, en riesgo).'],
+  ] },
+  E4: { evaluables: 21, intro: 'Al corte, 2 de los 21 indicadores evaluables del eje están por debajo del 90 % de su meta:', items: [
+    ['E4-AGR-A5.2-01', 'Tecnologías de riego instaladas: 4 de 7 programadas (57 %, crítico).'],
+    ['E4-CVP-A3.1-01', 'Programas de fomento al empleo: 7 de 8 metas cumplidas (88 %, en riesgo).'],
+  ] },
+  E5: { evaluables: 24, intro: 'Al corte, 3 de los 24 indicadores evaluables del eje están por debajo del 90 % de su meta:', items: [
+    ['E5-ADM-A2.2-01', 'Trámites digitalizados disponibles en línea: 2 de 8 programados (25 %, crítico). La meta de 2027 es de 7.'],
+    ['E5-TES-A6.2-01', 'Campañas para el pago de contribuciones: 2 de 4 programadas (50 %, crítico).'],
+    ['E5-ADM-A5.2-01', 'Conciliaciones realizadas en tiempo y forma: 7 de 8 (88 %, en riesgo); la proyección al cierre supera la meta.'],
+  ] },
+  TA: { evaluables: 15, intro: 'Al corte, 1 de los 15 indicadores evaluables del eje está por debajo del 90 % de su meta:', items: [
+    ['E6-SM-A4.1-01', 'Residuos sólidos manejados en instalaciones modernizadas: 0 de 80 % programado (crítico).'],
+  ] },
+  TB: { evaluables: 12, intro: 'Los 12 indicadores evaluables del eje están en nivel adecuado u óptimo al corte. Otros 3 no tienen meta programada al corte.', items: [] },
+  MS: { evaluables: 8, intro: 'Los 8 indicadores evaluables del eje están en nivel adecuado u óptimo al corte. Otros 6 no tienen meta programada al corte.', items: [] },
+  AJ: { evaluables: 4, intro: 'Los 4 indicadores evaluables del eje están en nivel adecuado al corte. Otros 6 no tienen meta programada al corte.', items: [] },
+}
+
+// ── Agenda 2027: notas donde la meta es menor que el resultado 2026 ─────────
+// Junto a cada meta se publica el resultado 2026 al 31 de agosto (decisión del
+// 8 dic 2026). Si la meta 2027 es menor, la diferencia lleva una nota del
+// usuario (unidad distinta, periodo, alcance); sin ella, la versión final no
+// se genera. Clave MIR 2027 → texto de la nota.
+export const AGENDA_NOTAS = {}
+
 // Logro estelar de «El segundo año en diez logros» (id de la acción;
 // decisión del 8 dic 2026: el alumbrado público). Debe estar entre los diez
 // marcados; si no, se usa la regla general (el primero que abre su eje).

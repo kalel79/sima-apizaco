@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, RETOS_TITULO, AGENDA_NOTAS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -1280,7 +1280,7 @@ function filaInd(doc, ind, y, h, { IX, IW, AX, TX, TW, CX, mes, col }) {
 // Sección breve, con su entrada en el Contenido: los indicadores del eje, su
 // avance por área y la meta programada del año siguiente. El detalle de cada
 // indicador sigue en el anexo estadístico.
-export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = []) {
+export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = [], retos = null) {
   const col = hexARgb(d.color), seccion = `${d.corto} · Indicadores`
   let y = nuevaPagina(doc, ctx, seccion, col)
   const page = doc.getNumberOfPages()
@@ -1311,6 +1311,8 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = 
     columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 30, halign: 'center' }, 2: { cellWidth: 34, halign: 'center' }, 3: { cellWidth: 38, halign: 'right', fontStyle: 'bold' } },
   })
   y = doc.lastAutoTable.finalY + 12
+  const mRetos = medirRetos(doc, retos)
+  if (mRetos) y = dibujarRetos(doc, mRetos, y - 4, col) + 6
   // Meta programada del año siguiente (la misma de «La agenda del tercer año»).
   const ms = (AGENDA_EJES[d.cod]?.metas || []).filter(([clave]) => metas[clave] > 0).slice(0, 3)
   if (ms.length) {
@@ -1339,6 +1341,33 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = 
   doc.text(t, ML, y)
   ctx.refs?.push({ pag: page, x: ML + doc.getTextWidth(t), y, col, tipo: 'anexo', a: d.cod })
   return page
+}
+
+// ── Retos y pendientes del eje ───────────────────────────────────────────────
+// Al cierre del eje: filete, rótulo, frase de entrada y una viñeta por
+// indicador en riesgo o crítico. medirRetos da las líneas y el alto; dibujarRetos
+// lo pone en la página a partir de y.
+const LH_RETO = altoLinea(T.CUERPO, 1.45), SANGRIA_RETO = 4
+function medirRetos(doc, r) {
+  if (!r) return null
+  const intro = lineas(doc, r.intro, CW, F.SANS, 'normal', T.CUERPO)
+  const items = r.items.map(([, t]) => lineas(doc, t, CW - SANGRIA_RETO, F.SANS, 'normal', T.CUERPO))
+  const alto = 10 + intro.length * LH_RETO + items.reduce((t, ls) => t + ls.length * LH_RETO + 1.2, 0) + 4
+  return { intro, items, alto }
+}
+function dibujarRetos(doc, m, y, col) {
+  trazo(doc, LINEA); doc.setLineWidth(0.25); doc.line(ML, y + 0.5, W - ML, y + 0.5)
+  versalitas(doc, RETOS_TITULO, ML, y + 5, { color: col })
+  let yy = y + 10
+  fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
+  m.intro.forEach((l, i) => { renglon(doc, l, ML, yy, CW, i < m.intro.length - 1); yy += LH_RETO })
+  m.items.forEach(ls => {
+    yy += 1.2
+    relleno(doc, col); doc.circle(ML + 1.2, yy - 1.1, 0.7, 'F')
+    fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48])
+    ls.forEach((l, i) => { renglon(doc, l, ML + SANGRIA_RETO, yy, CW - SANGRIA_RETO, i < ls.length - 1); yy += LH_RETO })
+  })
+  return y + m.alto
 }
 
 // ── Logros del eje ───────────────────────────────────────────────────────────
@@ -2176,6 +2205,8 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
         let yr = yy + 9.6
         it.remision.forEach(ls => ls.forEach(l => { doc.text(l, ML, yr); yr += LH_REM }))
         yy += it.alto
+      } else if (it.retos) {
+        yy = dibujarRetos(doc, it.retos, yy, col)
       } else if (it.breve) {
         versalitas(doc, 'En breve', ML, yy + 2.2, { color: col })
         yy += ALTO_BREVE
@@ -2261,6 +2292,13 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
     const alto = 9 + tr.reduce((t, l) => t + l.length * LH_REM, 0) + 2
     if (libre() < alto && buf.some(x => x.a)) cierra()
     buf.push({ remision: tr, alto, h: alto }); usado += alto
+  }
+
+  // Retos y pendientes del eje, antes de la frase de cierre.
+  const mRetos = medirRetos(doc, textos.retos)
+  if (mRetos) {
+    if (libre() + SEP_LOGROS < mRetos.alto && buf.some(x => x.a)) cierra()
+    buf.push({ retos: mRetos, alto: mRetos.alto, h: mRetos.alto }); usado += mRetos.alto
   }
 
   // Cierre del eje: la frase que enlaza con su compromiso del año siguiente.
@@ -2879,9 +2917,42 @@ function datosAgenda(ejesDatos, metas) {
   }
 }
 
-export async function agendaTercerAnio(doc, ctx, ejesDatos, metas = {}) {
+// `ref`: resultado 2026 al corte por clave, que se publica junto a cada meta.
+export async function agendaTercerAnio(doc, ctx, ejesDatos, metas = {}, ref = {}) {
   if (AGENDA_DISENO === 'v1') return agendaTarjetas(doc, ctx, ejesDatos, metas)
-  return AGENDA_DISENO === 'v2' ? agendaRuta(doc, ctx, ejesDatos, metas) : agendaTablero(doc, ctx, ejesDatos, metas)
+  return AGENDA_DISENO === 'v2' ? agendaRuta(doc, ctx, ejesDatos, metas) : agendaTablero(doc, ctx, ejesDatos, metas).then(page => { agendaContraResultado(doc, ctx, ejesDatos, metas, ref); return page })
+}
+
+// Página que sigue al tablero: cada meta del año siguiente junto al resultado
+// 2026 al 31 de agosto del indicador con la misma clave (decisión del 8 dic
+// 2026). Donde la meta es menor que ese resultado, la columna «Nota» lleva la
+// explicación del usuario (AGENDA_NOTAS); sin ella, la versión final se detiene.
+function agendaContraResultado(doc, ctx, ejesDatos, metas, ref) {
+  const SECCION = 'La agenda del tercer año'
+  const { items } = datosAgenda(ejesDatos, metas)
+  const filas = items.flatMap(it => it.ms.map(([clave, rotulo]) => ({ it, clave, rotulo })))
+  const menor = f => ref[f.clave] != null && metas[f.clave] < ref[f.clave]
+  const sinNota = filas.filter(f => menor(f) && !String(AGENDA_NOTAS[f.clave] || '').trim())
+  if (!OPC.borrador && sinNota.length) throw new Error(`La agenda del tercer año: faltan ${sinNota.length} nota(s) donde la meta ${AGENDA_ANIO} es menor que el resultado 2026 (${sinNota.map(f => f.clave).join(', ')}).`)
+  let y = nuevaPagina(doc, ctx, SECCION)
+  const page = doc.getNumberOfPages()
+  y = apertura(doc, y + 4, `La agenda del tercer año · MIR ${AGENDA_ANIO}`, `Metas ${AGENDA_ANIO} y resultados 2026`) - 2
+  const cuerpo = filas.map(f => [EJE_CORTO[f.it.d.cod] || f.it.d.corto, f.rotulo.replace(/^./, c => c.toUpperCase()), cifraAgenda(metas[f.clave]),
+    ref[f.clave] != null ? cifraAgenda(ref[f.clave]) : '—',
+    menor(f) ? (String(AGENDA_NOTAS[f.clave] || '').trim() || '[nota pendiente]') : ''])
+  tabla(doc, ctx, SECCION, GUINDA, {
+    startY: y, head: [['Eje', 'Meta', `Meta ${AGENDA_ANIO}`, 'Resultado 2026 al 31 de agosto', 'Nota']], body: cuerpo,
+    styles: { fontSize: T.PIE, cellPadding: { top: 1.1, bottom: 1.1, left: 2, right: 2 } },
+    columnStyles: { 0: { cellWidth: 40, textColor: SUB }, 1: { cellWidth: 58 }, 2: { cellWidth: 17, halign: 'right', fontStyle: 'bold' }, 3: { cellWidth: 24, halign: 'right' }, 4: { cellWidth: 'auto' } },
+    didParseCell: data => { if (data.section === 'body' && data.column.index === 4 && String(data.cell.raw).startsWith('[')) { data.cell.styles.fillColor = OPC.borrador ? [255, 243, 176] : data.cell.styles.fillColor } },
+  })
+  if (doc.getNumberOfPages() !== page) throw new Error(`La agenda del tercer año: la tabla «Metas ${AGENDA_ANIO} y resultados 2026» no cabe en una hoja.`)
+  sinNota.forEach(f => ctx.pendientes?.push({ pag: page, eje: f.it.d.corto, logro: SECCION, campo: `Nota · ${f.clave}`, marca: `[nota pendiente] Meta ${AGENDA_ANIO}: ${cifraAgenda(metas[f.clave])}; resultado 2026 al 31 de agosto: ${cifraAgenda(ref[f.clave])}.` }))
+  const yN = doc.lastAutoTable.finalY + 6
+  relleno(doc, DORADO); doc.rect(ML, yN, 22, 0.6, 'F')
+  fuente(doc, F.SANS, 'normal', T.NOTA, SUB)
+  lineas(doc, `Resultado 2026: acumulado al 31 de agosto de 2026 del indicador con la misma clave en la MIR 2026. «—»: la meta no tiene indicador equivalente en 2026. Fuente: SIMA.`, CW, F.SANS, 'normal', T.NOTA).forEach((l, i) => doc.text(l, ML, yN + 4.5 + i * 3))
+  return page
 }
 
 // Color del eje apto para texto sobre blanco: se oscurece hasta cumplir el

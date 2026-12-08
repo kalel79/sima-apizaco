@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import { PMD_EJE_MAP, ANEXO_PRESENTACION } from './informeGobiernoContenido.js'
+import { PMD_EJE_MAP, ANEXO_PRESENTACION, RETOS_EJE } from './informeGobiernoContenido.js'
 import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato, conPorcentajes, conMontos } from './informePDF/formato.js'
@@ -78,6 +78,18 @@ export async function generarInformeGobierno({
     if (pend.length) throw new Error(`«Acciones del H. Cabildo» tiene ${pend.length} pendiente(s): ${pend.slice(0, 8).join('; ')}${pend.length > 8 ? '…' : ''}.`)
   }
   // Hacienda municipal: la versión final no se publica con datos de Tesorería pendientes.
+  // Retos y pendientes: los textos aprobados citan los indicadores en riesgo o
+  // crítico del anexo. Si ya no coinciden (evaluables o claves), el borrador lo
+  // anota y la versión final se detiene hasta revisar el texto.
+  const desfaseRetos = Object.entries(RETOS_EJE).flatMap(([cod, r]) => {
+    const inds = indicadoresPorEje[cod] || []
+    const ev = inds.filter(i => i.pct_cumplimiento != null).length
+    const enRiesgo = inds.filter(i => /RIESGO|CR[IÍ]TICO/.test(i.semaforo || '')).map(i => i.clave).sort()
+    const citadas = r.items.map(([c]) => c).sort()
+    return ev !== r.evaluables || enRiesgo.join() !== citadas.join()
+      ? [`${cod}: el anexo tiene ${ev} evaluables y ${enRiesgo.length} en riesgo o crítico (${enRiesgo.join(', ') || 'ninguno'}); el texto cita ${r.evaluables} y ${citadas.length}`] : []
+  })
+  if (!borrador && desfaseRetos.length) throw new Error(`«Retos y pendientes» ya no coincide con el anexo: ${desfaseRetos.join('; ')}.`)
   const faltaHacienda = faltantesHacienda()
   if (!borrador && faltaHacienda.length) throw new Error(`«Hacienda municipal» tiene ${faltaHacienda.length} dato(s) pendiente(s) de Tesorería: ${faltaHacienda.slice(0, 6).join('; ')}${faltaHacienda.length > 6 ? '…' : ''}.`)
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true })
@@ -121,6 +133,7 @@ export async function generarInformeGobierno({
   // Los diez logros se eligen a mano: con más marcados se cortaría por orden de
   // eje, sin criterio; con menos, la página sale incompleta. Se avisa.
   const marcados = acciones.filter(a => a.destacado_informe).length
+  desfaseRetos.forEach(t => ctx.pendientes.push({ pag: '—', eje: '', logro: 'Retos y pendientes', campo: 'Cotejo con el anexo', marca: t }))
   if (marcados !== MAX_LOGROS_INFORME) ctx.pendientes.push({ pag: '—', eje: '', logro: 'El segundo año en diez logros', campo: 'Logros marcados', marca: `Hay ${marcados} logros marcados para los diez logros; deben ser ${MAX_LOGROS_INFORME}.` })
   if (logros.length) {
     const pag = await diezLogros(doc, ctx, logros, datos)
@@ -189,7 +202,7 @@ export async function generarInformeGobierno({
         [inds.length.toLocaleString('es-MX'), inds.length === 1 ? 'Indicador del periodo' : 'Indicadores del periodo'],
         [String(areasInd.length), areasInd.length === 1 ? 'Área participante' : 'Áreas participantes'],
       ])
-      ejeSinLogros(doc, ctx, d, inds, metasAgenda, remisiones[eje.codigo] || [])
+      ejeSinLogros(doc, ctx, d, inds, metasAgenda, remisiones[eje.codigo] || [], RETOS_EJE[eje.codigo])
       entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: pPag })
       continue
     }
@@ -212,7 +225,7 @@ export async function generarInformeGobierno({
     ] : []
     const pPag = await portadaEje(doc, ctx, d, null, satelitesEje(pmdPortada, areas), cifras)
     await logrosEje(doc, ctx, d, accs, fotosPorAccion, {
-      bloques: bloques.filter(b => b.eje_codigo === eje.codigo), textos: { ...(textosEje[eje.codigo] || {}), remisiones: remisiones[eje.codigo] || [] },
+      bloques: bloques.filter(b => b.eje_codigo === eje.codigo), textos: { ...(textosEje[eje.codigo] || {}), remisiones: remisiones[eje.codigo] || [], retos: RETOS_EJE[eje.codigo] },
     })
     entradas.push({ label: d.nombre, cod: d.cod, color: d.color, page: pPag })
   }
@@ -224,7 +237,9 @@ export async function generarInformeGobierno({
   await paso('Armando el PDF: agenda del tercer año y anexo estadístico…')
   const pagsAntes = doc.getNumberOfPages()
   try {
-    ctx.pagAgenda = await agendaTercerAnio(doc, ctx, ejes.map(e => datos[e.codigo]), metasAgenda)
+    // Junto a cada meta, el resultado 2026 al corte del indicador con la misma clave.
+    const ref2026 = Object.fromEntries(ejes.flatMap(e => indsDe(e)).filter(i => i.resultado != null).map(i => [i.clave, Number(i.resultado)]))
+    ctx.pagAgenda = await agendaTercerAnio(doc, ctx, ejes.map(e => datos[e.codigo]), metasAgenda, ref2026)
     entradas.push({ label: 'La agenda del tercer año', page: ctx.pagAgenda, cierre: true })
   } catch (e) {
     if (!borrador) throw e
@@ -244,6 +259,9 @@ export async function generarInformeGobierno({
     proyEje[eje.codigo] = resumenGrupo(inds)
     todosInds.push(...inds)
   }
+  // Para revisar el Informe desde la consola (retos por eje, agenda): los
+  // indicadores del anexo con su proyección y las metas de la agenda.
+  if (typeof window !== 'undefined') window.__informeIndicadores = { porEje: Object.fromEntries(ejes.map(e => [e.codigo, indsDe(e)])), metasAgenda }
   const progPorId = Object.fromEntries(pmdProgramas.map(p => [p.programa_id, p]))
   // Programas de un eje: los del Plan en ese eje y los de sus indicadores (si
   // SIMA asignó uno de otro eje), en el orden del Plan; al final, los
