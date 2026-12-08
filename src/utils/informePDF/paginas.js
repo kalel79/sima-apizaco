@@ -2380,7 +2380,10 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
   const [h, ...resto] = logros
 
   // ── Franja de cifras-resumen: todo se calcula de los logros publicados ─────
-  const total = logros.reduce((t, a) => t + (Number(a.monto) || 0), 0)
+  // El total es la suma exacta de las inversiones que se leen en la página:
+  // el logro estelar va sin inversión y una tarjeta cuya cifra es dinero
+  // lleva el lugar en el pie, así que ninguno de los dos suma.
+  const total = resto.filter(a => tarjetaLogro(a).pie.startsWith('Inversión')).reduce((t, a) => t + (Number(a.monto) || 0), 0)
   const resumen = [
     total > 0 && [montoCorto(total), n >= 2 ? `de inversión en los ${enLetra} logros` : 'de inversión'],
     [String(new Set(logros.map(a => a.eje_codigo)).size), 'ejes de gobierno con logros destacados'],
