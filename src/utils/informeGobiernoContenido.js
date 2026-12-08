@@ -286,7 +286,7 @@ export const OBJETIVO_EJE = {
 // Temas de la portada de cada eje: uno por bloque del capítulo [pictograma, rótulo].
 export const TEMAS_PORTADA = {
   E1: [['co_present', 'Policía preparada'], ['videocam', 'Tecnología y videovigilancia'], ['groups', 'Prevención'], ['traffic', 'Orden vial'], ['balance', 'Justicia cívica'], ['local_fire_department', 'Protección civil']],
-  E2: [['volunteer_activism', 'Asistencia social'], ['family_restroom', 'Tradiciones familiares'], ['emergency', 'Emergencias'], ['cardiology', 'Salud'], ['account_circle', 'Juventudes'], ['sports_soccer', 'Deporte']],
+  E2: [['volunteer_activism', 'Asistencia social'], ['cardiology', 'Salud'], ['emergency', 'Emergencias'], ['account_circle', 'Juventudes'], ['sports_soccer', 'Deporte'], ['family_restroom', 'Tradiciones familiares']],
   E3: [['water_drop', 'Agua potable'], ['plumbing', 'Drenaje y saneamiento'], ['lightbulb', 'Calles y alumbrado'], ['park', 'Parques y espacios públicos']],
   E4: [['location_on', 'Barrio Mágico'], ['storefront', 'Comercio y emprendimiento'], ['agriculture', 'Campo apizaquense']],
   E5: [['bar_chart', 'Planeación y evaluación'], ['savings', 'Finanzas públicas'], ['verified', 'Control interno'], ['visibility', 'Transparencia'], ['devices', 'Gobierno digital'], ['local_parking', 'Parquímetros']],
