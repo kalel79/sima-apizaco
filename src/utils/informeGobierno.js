@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf'
 import { PMD_EJE_MAP } from './informeGobiernoContenido.js'
 import { prepararRecursos } from './informePDF/recursos.js'
 import { satelitesEje } from './informePDF/pictogramasSvg.js'
-import { pesos, accionConFormato, conPorcentajes } from './informePDF/formato.js'
+import { pesos, accionConFormato, conPorcentajes, conMontos } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
 import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
@@ -53,7 +53,7 @@ export async function generarInformeGobierno({
   const paso = async texto => { alAvance?.(texto); await new Promise(r => setTimeout(r, 0)) }
   const borrador = versionFinal == null ? borradorPedido : !versionFinal
   // Mismo formato de porcentajes en todo lo capturado.
-  const bloques = conPorcentajes(bloquesBase), textosEje = conPorcentajes(textosBase), fichasCabildo = conPorcentajes(fichasBase)
+  const bloques = conPorcentajes(bloquesBase), textosEje = conPorcentajes(textosBase), fichasCabildo = conMontos(conPorcentajes(fichasBase))
   const ejes = conColor(ejesBase), catalogo = conColor(catalogoBase)
   // Montos con signo de peso y el mismo formato en todo el documento.
   // Las acciones de la Sindicatura, las regidurías y las presidencias de
