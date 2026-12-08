@@ -9,7 +9,7 @@ import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendien
 import {
   portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, accionesCabildo, gabinete,
   presentacionAnexo, resumenEjecutivo, notaMetodologica, colofon, contraportada, portadaEje, resultadosEje, logrosEje, diezLogros, logrosDelAnio, MAX_LOGROS_INFORME, pies, datosEje,
-  ingresosPropios, haciendaFinanzas, faltantesHacienda, resumenInversion, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
+  ingresosPropios, resumenInversion, opcionesInforme, pendientesCaptura, revisarMaquetacion, agendaTercerAnio, resolverReferencias, bloquesDe,
 } from './informePDF/paginas.js'
 
 // Colores de eje propios del Informe: el azul del Eje 5 y el naranja de
@@ -77,7 +77,6 @@ export async function generarInformeGobierno({
     const pend = pendientesCabildo(delCabildo)
     if (pend.length) throw new Error(`«Acciones del H. Cabildo» tiene ${pend.length} pendiente(s): ${pend.slice(0, 8).join('; ')}${pend.length > 8 ? '…' : ''}.`)
   }
-  // Hacienda municipal: la versión final no se publica con datos de Tesorería pendientes.
   // Retos y pendientes: los textos aprobados citan los indicadores en riesgo o
   // crítico del anexo. Si ya no coinciden (evaluables o claves), el borrador lo
   // anota y la versión final se detiene hasta revisar el texto.
@@ -90,8 +89,6 @@ export async function generarInformeGobierno({
       ? [`${cod}: el anexo tiene ${ev} evaluables y ${enRiesgo.length} en riesgo o crítico (${enRiesgo.join(', ') || 'ninguno'}); el texto cita ${r.evaluables} y ${citadas.length}`] : []
   })
   if (!borrador && desfaseRetos.length) throw new Error(`«Retos y pendientes» ya no coincide con el anexo: ${desfaseRetos.join('; ')}.`)
-  const faltaHacienda = faltantesHacienda()
-  if (!borrador && faltaHacienda.length) throw new Error(`«Hacienda municipal» tiene ${faltaHacienda.length} dato(s) pendiente(s) de Tesorería: ${faltaHacienda.slice(0, 6).join('; ')}${faltaHacienda.length > 6 ? '…' : ''}.`)
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true })
   const imgs = await prepararRecursos(doc)
   // ?debugLayout=1 dibuja el contorno de cada logro (rojo) y el espacio libre
@@ -162,9 +159,9 @@ export async function generarInformeGobierno({
   // Cabildo sin monto y sin motivo: sale «sin erogación»; el borrador lo lista.
   const sinMotivo = todas.filter(a => esCabildo(a) && a.cabildo_columna && !(Number(a.monto) > 0) && !a.monto_no_capturado && !a.sin_monto_motivo && !CABILDO_SIN_MONTO.includes(a.id))
   if (sinMotivo.length) ctx.pendientes.push({ pag: '—', eje: '', logro: 'Acciones del H. Cabildo', campo: 'Motivo sin monto', marca: `${sinMotivo.length} acciones sin monto ni motivo (sin costo, otra instancia, no reportado u otra área): ${sinMotivo.map(a => '#' + a.id).join(', ')}.` })
-  // Hacienda municipal: ingresos propios y finanzas del periodo.
+  // Hacienda municipal: ingresos propios. La página «Finanzas del periodo»
+  // (haciendaFinanzas) se retiró del Informe por decisión del 8 dic 2026.
   entradas.push({ label: 'Hacienda municipal', page: ingresosPropios(doc, ctx) })
-  haciendaFinanzas(doc, ctx)
   entradas.push({ label: 'Gabinete Municipal', page: gabinete(doc, ctx) })
   // Después del Gabinete: portadilla y una página por integrante, en orden protocolario.
   // La Sindicatura es integrante del Cabildo y, a la vez, área del eje
