@@ -164,8 +164,14 @@ export const RESUMEN_INVERSION = {
   nota: 'Los {sinInversion} logros restantes no tienen un monto de inversión asociado: son servicios, trámites, gestiones y acciones de operación ordinaria. La inversión de las y los integrantes del Cabildo se presenta en sus páginas y no se suma aquí.',
 }
 
-// Nota de la página «Honorable Cabildo de Apizaco» (decisión del 8 dic 2026).
-export const CABILDO_NOTA_FICHAS = 'Las fichas corresponden a las y los integrantes que registraron acciones al corte.'
+// Texto de la página «Honorable Cabildo de Apizaco» (dado por el usuario el
+// 8 dic 2026). La integración lista solo a quienes enviaron información.
+export const CABILDO_PRESENTACION = [
+  'El Ayuntamiento es un órgano colegiado y plural, en el que cada integrante ejerce la representación que la ciudadanía le confirió. Con ese espíritu republicano, y como ejercicio de apertura y rendición de cuentas, el Presidente Municipal extendió a quienes integran el Honorable Cabildo de Apizaco una invitación para compartir en este Informe Ciudadano sus principales logros y gestiones.',
+  'La participación en este espacio fue voluntaria y tiene carácter complementario. No sustituye, modifica ni contraviene la obligación prevista en el artículo 39 de la Ley Municipal del Estado de Tlaxcala, la cual fue cumplida en tiempo y forma por la totalidad de los integrantes del Cabildo al hacer entrega de su informe anual de actividades en la Cuadragésima Séptima Sesión Ordinaria de Cabildo, celebrada el 6 de agosto de 2026.',
+  'Las páginas siguientes reúnen, en los términos en que fue proporcionada, la información de quienes optaron por hacer uso de este espacio. La ausencia de algún integrante es resultado de una decisión libre, que este gobierno respeta plenamente, y de ningún modo supone omisión, incumplimiento o demérito de su labor, de la cual da cuenta el informe rendido ante el Cabildo conforme a la ley.',
+  'El Gobierno Municipal expresa su reconocimiento a todas y todos los integrantes del Cabildo, cuya labor de representación, gestión y vigilancia contribuye a la vida institucional del municipio.',
+]
 
 // Logro estelar de «El segundo año en diez logros» (id de la acción;
 // decisión del 8 dic 2026: el alumbrado público). Debe estar entre los diez

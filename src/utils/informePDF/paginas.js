@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_NOTA_FICHAS, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -698,7 +698,7 @@ function paginaCabildo(doc, ctx, f) {
 
 // Página de presentación del Cabildo y una página por ficha, en el orden
 // recibido. La presentación lleva la fotografía del Cabildo, el texto y la
-// integración completa con la página de cada integrante.
+// integración de quienes enviaron información, con la página de cada uno.
 // indice: [[cargo, nombre, comisión o comunidad, posición de su página o −1]]
 // de todo el directorio; faltantes: [[cargo, nombre]] sin acciones (solo se
 // anotan en los pendientes del borrador). Devuelve la página de presentación.
@@ -714,29 +714,20 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
     doc.text('Integrantes del Honorable Cabildo de Apizaco, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
     y += fh + 7
   }
-  const [desde, hasta] = PERIODO_LARGO.split(' – ')
-  y = parrafos(doc, ctx, [
-    'El Honorable Cabildo es el órgano colegiado de gobierno del municipio. En su seno se deliberan y aprueban las decisiones que orientan la administración municipal, y a través de sus comisiones se da seguimiento a los asuntos de interés público. La Sindicatura, las regidurías y las presidencias de comunidad son, además, el vínculo más cercano entre el Ayuntamiento y la población de cada colonia y comunidad.',
-    `Este apartado presenta las principales acciones realizadas por sus integrantes del ${desde} al ${hasta}: el trabajo impulsado desde las comisiones, la gestión y atención en las comunidades, y la aplicación de recursos en obras y apoyos en beneficio de las familias apizaquenses.`,
-  ], y, { seccion: SEC_CABILDO, gap: 2.5 })
+  y = parrafos(doc, ctx, CABILDO_PRESENTACION, y, { seccion: SEC_CABILDO, gap: 2.5 })
   versalitas(doc, 'Integración del Honorable Cabildo', ML, y + 1.5, { color: GUINDA })
   y += 4.5
   // Cada integrante ocupa una sola página: su folio se conoce de antemano.
-  // Quien no tiene página propia aparece con la celda de página vacía.
-  // Una sola lista del Cabildo: el Presidente Municipal encabeza la integración.
+  // Solo se listan quienes enviaron información (tienen página propia); el
+  // Presidente Municipal encabeza la integración.
   const filas = [[CABILDO[0][0], CABILDO[0][1], 'Preside el Honorable Cabildo', ''],
-    ...indice.map(([cargo, nombre, adscripcion, i]) => [cargo, nombre, adscripcion, i >= 0 ? String(page + 1 + i) : ''])]
+    ...indice.filter(([, , , i]) => i >= 0).map(([cargo, nombre, adscripcion, i]) => [cargo, nombre, adscripcion, String(page + 1 + i)])]
   faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'Sin acciones capturadas: no lleva página propia' }))
   tabla(doc, ctx, SEC_CABILDO, GUINDA, {
     startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisión o comunidad', 'Página']], body: filas,
     styles: { cellPadding: { top: 0.6, bottom: 0.6, left: 2.5, right: 2.5 } },
     columnStyles: { 0: { cellWidth: 40, textColor: SUB }, 1: { cellWidth: 47, fontStyle: 'bold' }, 3: { cellWidth: 14, halign: 'center' } },
   })
-  if (faltantes.length) {
-    const yN = doc.lastAutoTable.finalY + 4.5
-    fuente(doc, F.SERIF, 'italic', T.PIE, SUB); doc.text(CABILDO_NOTA_FICHAS, ML, yN)
-    if (yN > PIE) throw new Error('La página de presentación del Cabildo no cupo en una hoja.')
-  }
   // Si la tabla no cupo en la página, los folios anunciados ya no valen.
   if (doc.getNumberOfPages() !== page) throw new Error('La página de presentación del Cabildo no cupo en una hoja.')
   for (const f of fichas) paginaCabildo(doc, ctx, f)
