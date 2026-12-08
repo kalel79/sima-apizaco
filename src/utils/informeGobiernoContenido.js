@@ -361,15 +361,15 @@ export const NOTA_METODOLOGICA = [
   'Un indicador aparece «sin meta» cuando no tiene meta programada al corte, aunque reporte resultado: no se califica ni entra en los promedios. Aparece «sin dato» cuando el área no ha reportado resultado.',
   'El avance promedio de un programa, un área, un eje o del Informe es el promedio del avance de sus indicadores evaluables, con un tope de 150 % por indicador: así no se mezclan unidades distintas y un indicador sobrecumplido no compensa a otro rezagado.',
   'La proyección al 31 de diciembre suma lo ya logrado y el ritmo de los tres meses previos al corte (resultado entre meta programada) aplicado a las metas de los meses que faltan. El rango probable, de 80 %, se calcula con la variación mensual del indicador; su confianza es alta, media o baja según qué tan regular ha sido. No se proyectan los indicadores sin meta, los de Fin y Propósito, que se miden al cierre, ni los que tienen menos de tres meses con captura. La proyección es una estimación estadística: no sustituye el resultado del ejercicio.',
-  'Los logros corresponden al periodo del Informe. Los beneficiarios y la inversión se informan por logro; los beneficiarios no se suman entre logros, porque una misma persona puede recibir varios. Los montos se publican en pesos cerrados y cada total es la suma exacta de los montos que lo componen.',
-  'Las cifras de los indicadores corresponden al corte del {corte} y provienen del Sistema de Información Municipal de Avance (SIMA).',
+  'Los logros abarcan de septiembre de 2025 a agosto de 2026, el periodo del Informe. Los beneficiarios y la inversión se informan por logro; los beneficiarios no se suman entre logros, porque una misma persona puede recibir varios. Los montos se publican en pesos cerrados y cada total es la suma exacta de los montos que lo componen.',
+  'Los indicadores corresponden al ejercicio fiscal 2026, de enero al corte del {corte}, porque así se programan en la MIR, y provienen del Sistema de Información Municipal de Avance (SIMA). Cuando una cifra se refiere a otro periodo, el texto lo indica.',
 ]
 export const GLOSARIO = [
   ['Indicador', 'Medida que permite saber si un programa cumple lo que se propuso.'],
   ['Meta', 'Cantidad que el área se comprometió a alcanzar en el periodo.'],
   ['Matriz de Indicadores para Resultados (MIR)', 'Tabla que reúne los objetivos de un programa y los indicadores con que se evalúa.'],
   ['Plan Municipal de Desarrollo (PMD)', 'Documento que fija los ejes, programas y compromisos del gobierno municipal para 2024 – 2027.'],
-  ['Eje', 'Cada uno de los grandes temas en que se organiza el trabajo del gobierno municipal.'],
+  ['Eje', 'Cada uno de los cinco ejes y dos ejes transversales del Plan Municipal de Desarrollo. El Informe agrega dos ejes adicionales, Municipio Solidario y Administración y Procuración de Justicia, para acciones que el Plan no ubica en un eje propio.'],
   ['Logro', 'Acción concreta que un área reporta como resultado destacado del periodo, con su evidencia.'],
   ['Corte', 'Fecha en que se cierran las cifras para elaborar el Informe.'],
   ['Evaluable', 'Indicador con meta programada y resultado al corte: el que se califica con el semáforo.'],

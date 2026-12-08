@@ -722,7 +722,7 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   // Presidente Municipal encabeza la integración.
   const filas = [[CABILDO[0][0], CABILDO[0][1], 'Preside el Honorable Cabildo', ''],
     ...indice.filter(([, , , i]) => i >= 0).map(([cargo, nombre, adscripcion, i]) => [cargo, nombre, adscripcion, String(page + 1 + i)])]
-  faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'Sin acciones capturadas: no lleva página propia' }))
+  faltantes.forEach(([cargo, nombre]) => ctx.pendientes?.push({ pag: page, eje: 'Cabildo', logro: nombre, campo: cargo, marca: 'No envió información para este espacio (participación voluntaria)' }))
   tabla(doc, ctx, SEC_CABILDO, GUINDA, {
     startY: y, margin: { left: ML, right: ML, top: 28, bottom: 15 }, head: [['Cargo', 'Integrante', 'Comisión o comunidad', 'Página']], body: filas,
     styles: { cellPadding: { top: 0.6, bottom: 0.6, left: 2.5, right: 2.5 } },

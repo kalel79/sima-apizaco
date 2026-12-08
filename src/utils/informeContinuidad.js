@@ -80,8 +80,9 @@ export function revisarContinuidad({ acciones = [], bloques = [], ejes = [], ind
     filas.push({ eje: `${rotulo[a.eje_codigo]} / ${rotulo[b.eje_codigo]}`, tipo: 'Tema repetido entre ejes', detalle: `#${a.id} «${a.accion}» y #${b.id} «${b.accion}», sin referencia cruzada.` })
   }
 
-  // Áreas con indicadores en la MIR y sin ningún logro en el Informe.
-  const conLogro = new Set(acciones.map(a => a.area))
+  // Áreas con indicadores en la MIR y sin ningún logro en el Informe. Las del
+  // Cabildo informan en «Honorable Cabildo de Apizaco», no en los ejes.
+  const conLogro = new Set([...acciones.map(a => a.area), 'Regidurías', 'Sindicatura', 'Presidencias de Comunidad'])
   ejes.forEach(e => {
     const areas = [...new Set((indicadoresPorEje[e.codigo] || []).map(i => i.area).filter(Boolean))].filter(a => !conLogro.has(a)).sort((x, y) => x.localeCompare(y, 'es'))
     areas.forEach(a => filas.push({ eje: rotulo[e.codigo], tipo: 'Área sin logros', detalle: `${a} tiene indicadores y no reportó ningún logro.` }))
