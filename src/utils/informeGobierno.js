@@ -5,6 +5,8 @@ import { satelitesEje } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato, conPorcentajes, conMontos } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
 import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
+import { validarInforme, validarReferencias, conPaginas, bloqueantes, reporteValidacion } from './informeValidacion.js'
+import { NOTAS_VALIDACION } from './informeValidacionNotas.js'
 import { esCabildo, integrantesConFicha, fichaCabildo, faltantesCabildo, pendientesCabildo, integracionCabildo } from './informeCabildo.js'
 import {
   portadaPrincipal, paginaLegal, indice, presentacion, ejeSinLogros, mensajePresidente, cabildo, accionesCabildo, gabinete,
@@ -77,6 +79,14 @@ export async function generarInformeGobierno({
     const pend = pendientesCabildo(delCabildo)
     if (pend.length) throw new Error(`«Acciones del H. Cabildo» tiene ${pend.length} pendiente(s): ${pend.slice(0, 8).join('; ')}${pend.length > 8 ? '…' : ''}.`)
   }
+  // Validador de cifras: ninguna cifra del Informe contradice a otra. La
+  // versión final no se genera con hallazgos A sin una nota que los justifique
+  // (informeValidacionNotas.js); el borrador descarga el reporte completo.
+  const hallazgos = validarInforme({ acciones: accionesBase, fichasCabildo: fichasBase, indicadoresPorEje })
+  const abiertos = bloqueantes(hallazgos, NOTAS_VALIDACION)
+  if (!borrador && abiertos.length) {
+    throw new Error(`El validador de cifras tiene ${abiertos.length} hallazgo(s) de prioridad A sin resolver ni justificar: ${abiertos.slice(0, 4).map(h => `${h.area}${h.ids.length ? ` (${h.ids.map(i => '#' + i).join(', ')})` : ''}`).join('; ')}${abiertos.length > 4 ? '…' : ''}. Genera el borrador para ver el reporte validacion_informe.md.`)
+  }
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true })
   const imgs = await prepararRecursos(doc)
   // ?debugLayout=1 dibuja el contorno de cada logro (rojo) y el espacio libre
@@ -125,10 +135,15 @@ export async function generarInformeGobierno({
   // Administración y Procuración de Justicia: sus acciones van en la página de
   // la Síndica y el capítulo de su eje remite a ella (sin repetirlas).
   const remisiones = {}, areasRemitidas = {}
+  // Página de cada acción y ficha del Cabildo, para el reporte del validador.
+  const pagCabildoDe = new Map(), pagFicha = new Map()
   if (delCabildo.length) {
     const pagCabildo = await accionesCabildo(doc, ctx, delCabildo.map(p => fichaCabildo(p, fotosPorAccion)), { indice: integracionCabildo(delCabildo), faltantes: faltanCabildo })
     entradas.push({ label: 'Honorable Cabildo de Apizaco', page: pagCabildo })
     delCabildo.forEach((p, i) => {
+      ;[p.resumen, ...p.acciones].filter(Boolean).forEach(a => pagCabildoDe.set(a.id, pagCabildo + 1 + i))
+      const f = fichasBase.find(x => x.clave === p.clave)
+      if (f) pagFicha.set(f.id, pagCabildo + 1 + i)
       const deSindicatura = p.acciones.filter(a => a.area === 'Sindicatura' && a.eje_codigo)
       if (!deSindicatura.length) return
       // Cada integrante ocupa una página, en el mismo orden, tras la presentación.
@@ -295,8 +310,27 @@ export async function generarInformeGobierno({
   const maquetacion = revisarMaquetacion(ctx)
   if (typeof window !== 'undefined') window.__informeLayout = { ...maquetacion, paginasTotal: doc.getNumberOfPages(), pendientes: ctx.pendientes, continuidad: ctx.continuidad || [] }
 
+  // Reporte del validador con la página de cada hallazgo (la del primer
+  // registro que cita) y las remisiones «Véase también» sin destino exacto.
+  const pagLogro = new Map((ctx.logros || []).map(l => [l.id, l.pag]))
+  const validacion = conPaginas([...hallazgos, ...validarReferencias(ctx.refs, ctx.logros)], id => pagLogro.get(id) ?? pagCabildoDe.get(id))
+    .map(h => h.ficha != null && h.pag == null ? { ...h, pag: pagFicha.get(h.ficha) ?? null } : h)
+  if (typeof window !== 'undefined') window.__informeValidacion = validacion
+
   const f = new Date()
   const fStr = `${f.getFullYear()}${String(f.getMonth() + 1).padStart(2, '0')}${String(f.getDate()).padStart(2, '0')}`
   await paso(`Guardando el PDF (${doc.getNumberOfPages()} páginas)…`)
   doc.save(`SIMA_SegundoInformeGobierno_${fStr}${borrador ? '_BORRADOR' : ''}.pdf`)
+  // El borrador sale con su reporte de validación al lado.
+  if (borrador) descargarTexto(`validacion_informe_${fStr}.md`, reporteValidacion(validacion, { notas: NOTAS_VALIDACION, fecha: f, version: 'borrador' }))
+  return { validacion }
+}
+
+// Descarga un archivo de texto desde el navegador (sin efecto fuera de él).
+function descargarTexto(nombre, texto) {
+  if (typeof document === 'undefined' || typeof Blob === 'undefined') return
+  const url = URL.createObjectURL(new Blob([texto], { type: 'text/markdown;charset=utf-8' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: nombre })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
 }

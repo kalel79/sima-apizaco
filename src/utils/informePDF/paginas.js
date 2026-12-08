@@ -1298,7 +1298,7 @@ function ponerRef(doc, ctx, a, x, y, col) {
   if (!t) return
   fuente(doc, F.SERIF, 'italic', T.PIE, col)
   doc.text(t, x, y)
-  ctx.refs?.push({ pag: doc.getNumberOfPages(), x: x + doc.getTextWidth(t), y, col, tipo: 'eje', de: a.eje_codigo, a: a.eje_referencia_codigo })
+  ctx.refs?.push({ pag: doc.getNumberOfPages(), x: x + doc.getTextWidth(t), y, col, tipo: 'eje', de: a.eje_codigo, a: a.eje_referencia_codigo, id: a.id })
 }
 // Anota en qué página quedó cada logro (para las referencias cruzadas).
 function anotarLogro(doc, ctx, a) {
@@ -1309,8 +1309,13 @@ function anotarLogro(doc, ctx, a) {
 export function resolverReferencias(doc, ctx) {
   const ultima = doc.getNumberOfPages()
   ;(ctx.refs || []).forEach(r => {
+    const recip = r.tipo === 'eje' ? ctx.logros.find(l => l.eje === r.a && l.ref === r.de) : null
     const p = r.tipo === 'agenda' ? ctx.pagAgenda : r.tipo === 'anexo' ? ctx.pagAnexo?.[r.a]
-      : (ctx.logros.find(l => l.eje === r.a && l.ref === r.de)?.pag ?? ctx.pagEje?.[r.a])
+      : (recip?.pag ?? ctx.pagEje?.[r.a])
+    // Para el validador: si la remisión llegó a un logro que remite de vuelta
+    // o solo a la primera página del eje.
+    r.resuelta = r.tipo === 'eje' ? (recip ? 'logro' : 'eje') : r.tipo
+    r.destino = p
     if (!p) return
     doc.setPage(r.pag)
     fuente(doc, F.SERIF, 'italic', T.PIE, r.col)

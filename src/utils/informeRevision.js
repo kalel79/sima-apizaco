@@ -23,7 +23,9 @@ export const tieneCorchetes = a => ['accion', 'descripcion', 'lugar', 'cifra_val
 
 // acciones: las incluidas en el Informe; fotosPorAccion: Map id → [{ huella }];
 // ejes: [{ codigo, eje }] en su orden; indicadoresPorEje: para contar "sin meta".
-export function revisarInforme({ acciones, fotosPorAccion = new Map(), ejes = [], indicadoresPorEje = {}, agenda = [] }) {
+// validacion: hallazgos del validador de cifras (informeValidacion.js) y
+// notas: las que justifican hallazgos A (informeValidacionNotas.js).
+export function revisarInforme({ acciones, fotosPorAccion = new Map(), ejes = [], indicadoresPorEje = {}, agenda = [], validacion = [], notas = {} }) {
   const nFotos = a => fotosPorAccion.get(a.id)?.length || 0
   const nombreEje = Object.fromEntries(ejes.map(e => [e.codigo, String(e.eje || '').replace(/^Transversal [AB]\s*[–-]\s*/, '')]))
   const conAcciones = new Set(acciones.map(a => a.eje_codigo))
@@ -54,6 +56,12 @@ export function revisarInforme({ acciones, fotosPorAccion = new Map(), ejes = []
     sinMeta: Object.values(indicadoresPorEje).flat().filter(i => i.semaforo === 'SIN META').length,
     // Compromisos de «La agenda del tercer año» que siguen entre corchetes.
     agenda: agenda.length,
-    bloqueos: corchetes.length + (agenda.length ? 1 : 0),
+    // Cifras que se contradicen: los A sin nota impiden la versión final.
+    cifras: {
+      abiertosA: validacion.filter(h => h.prioridad === 'A' && !notas[h.clave]).length,
+      justificadosA: validacion.filter(h => h.prioridad === 'A' && notas[h.clave]).length,
+      b: validacion.filter(h => h.prioridad === 'B').length,
+    },
+    bloqueos: corchetes.length + (agenda.length ? 1 : 0) + validacion.filter(h => h.prioridad === 'A' && !notas[h.clave]).length,
   }
 }

@@ -73,6 +73,12 @@ export default function RevisionInforme({ rev, ocupado, onBorrador, onFinal, onC
           titulo="Textos de «La agenda del tercer año» entre corchetes"
           detalle="Los compromisos para 2027 se redactan en el contenido del Informe; las cifras de sus metas se leen de SIMA."
           efecto={rev.agenda ? 'Impiden descargar la versión final.' : null} />
+        {rev.cifras && (
+          <Punto tipo={rev.cifras.abiertosA ? 'bloqueo' : rev.cifras.b ? 'aviso' : 'ok'} cantidad={rev.cifras.abiertosA}
+            titulo="Cifras que se contradicen (prioridad A)"
+            detalle={`Logros que no coinciden con su indicador, totales que no suman sus partes, una misma obra con dos montos, fechas fuera de lo que dice el texto. Además, ${rev.cifras.b} de prioridad B${rev.cifras.justificadosA ? ` y ${rev.cifras.justificadosA} A justificados con nota` : ''}. El detalle se descarga con el borrador (validacion_informe.md).`}
+            efecto={rev.cifras.abiertosA ? 'Impiden descargar la versión final hasta corregirlas o justificarlas con una nota.' : null} />
+        )}
         <Punto tipo={rev.sinDatos ? 'aviso' : 'ok'} cantidad={rev.sinDatos}
           titulo="Acciones sin datos de logro completos"
           detalle="Les falta cifra principal, dónde o tema. Se publican igual: sin tema se agrupan por programa, sin cifra se destacan los beneficiarios (si los hay) y sin dónde se muestra el área." />
@@ -108,7 +114,7 @@ export default function RevisionInforme({ rev, ocupado, onBorrador, onFinal, onC
       </div>
       <div style={{ fontSize: FS.xxs, color: C.txtMuted, marginTop: 6 }}>
         El borrador lleva la marca «Borrador» en cada página.
-        {rev.bloqueos > 0 && ' La versión final se habilita cuando no queden textos entre corchetes.'}
+        {rev.bloqueos > 0 && ' La versión final se habilita cuando no queden textos entre corchetes ni cifras A sin resolver.'}
       </div>
     </div>
   )

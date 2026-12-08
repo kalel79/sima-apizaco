@@ -8,6 +8,8 @@ import { getInformeActual, getAccionesInforme, getEjesCatalogo, descargarFotosAc
 import { esErrorDeChunk } from '../../lib/recargaVersion.js'
 import { indicadoresAlCorte, programasAlCorte, corteInforme } from '../../utils/informeIndicadores.js'
 import { revisarInforme } from '../../utils/informeRevision.js'
+import { validarInforme } from '../../utils/informeValidacion.js'
+import { NOTAS_VALIDACION } from '../../utils/informeValidacionNotas.js'
 import { AGENDA_ANIO, AGENDA_CLAVES, agendaPendientes } from '../../utils/informeGobiernoContenido.js'
 import RevisionInforme from './RevisionInforme.jsx'
 import { generarArbolProblemaObjetivosMIR } from '../../utils/reporteArbolMIR'
@@ -185,7 +187,8 @@ export default function ReportesAdmin({ global, ejes, indicadoresPorEje, rLoadin
       setAvance('Revisando los datos…')
       const [bloques, textosEje, fichasCabildo] = informe ? await conLimite(Promise.all([getBloquesInforme(informe.id), getTextosEjeInforme(informe.id), getFichasCabildo(informe.id)]), 'la consulta de los bloques y fichas') : [[], {}, []]
       const datos = { ejes: ejesCorte, indicadoresPorEje: indsCorte, pmdProgramas, acciones, catalogo, fotosPorAccion, corte, metasAgenda, bloques, textosEje, progDe, fichasCabildo }
-      setRevInforme({ datos, rev: revisarInforme({ acciones, fotosPorAccion, ejes: ejesCorte, indicadoresPorEje: indsCorte, agenda: agendaPendientes() }) })
+      const validacion = validarInforme({ acciones, fichasCabildo, indicadoresPorEje: indsCorte })
+      setRevInforme({ datos, rev: revisarInforme({ acciones, fotosPorAccion, ejes: ejesCorte, indicadoresPorEje: indsCorte, agenda: agendaPendientes(), validacion, notas: NOTAS_VALIDACION }) })
       setGenStatus(null)
     } catch (e) {
       setGenStatus(errorInforme(e))

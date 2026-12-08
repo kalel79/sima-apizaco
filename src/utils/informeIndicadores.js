@@ -60,6 +60,9 @@ export function indicadoresAlCorte(lista, catalogo, claves, mes) {
     ;(indicadoresPorEje[ind.eje_codigo] ||= []).push({
       indicador_id: ind.id, indicador: ind.nombre, nivel_mir: ind.nivel_mir, area: ind.area_nombre,
       clave: claves[ind.id] || '—', ...acumularIndicador(ind, mes),
+      // Meta anual del ejercicio (fila mes = 0 de `metas`): la usa el
+      // validador de cifras para detectar logros que publican la meta.
+      meta_anual: Number(ind.metas?.[0]) > 0 ? Number(ind.metas[0]) : null,
       // Serie mensual del ejercicio para la trayectoria y la proyección del
       // anexo: metas de enero a diciembre y resultados capturados (null = sin captura).
       metasMes: Array.from({ length: 12 }, (_, i) => Number(ind.metas?.[i + 1]) || 0),
