@@ -265,7 +265,7 @@ export async function portadaPrincipal(doc, ctx) {
   trazo(doc, DORADO); doc.setLineWidth(0.2); doc.line(26, 241, W - 26, 241)
   const lh = 17
   // Sin nombre del Presidente en la portada (decisión del 8 dic 2026).
-  doc.addImage(ctx.imgs.logoBlanco.data, 'PNG', 26, 246, lh * RATIO.logo, lh, 'logoBlanco', 'FAST')
+  doc.addImage(ctx.imgs.logoBlanco.data, 'PNG', (W - lh * RATIO.logo) / 2, 246, lh * RATIO.logo, lh, 'logoBlanco', 'FAST')
 }
 
 // ── Página legal (después de la portada) ─────────────────────────────────────
