@@ -120,6 +120,7 @@ export const CABILDO_SIN_MONTO = [
   256, 250, // Morelos: calles Francisco Villa y Prolongación Libertad (monto vacío en su Excel)
   287, 268, // Santa Anita Huiloac: calles Caobas y Pedro Zedillo (monto vacío en su Excel)
   247,      // Morelos: planta de tratamiento; su inversión se publica en CAPAMA (#134)
+  269,      // Huiloac: Prolongación Morelos; su inversión se publica en Obras Públicas (#224)
 ]
 
 export const PRESENTACION_PARRAFOS = [
