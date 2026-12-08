@@ -592,6 +592,17 @@ function paginaCabildo(doc, ctx, f) {
     y += HZ + 10
   }
 
+  // Cuadre: el total por rubros es la suma de los montos de las acciones que
+  // se listan (si todas caben en sus columnas). Si no coincide, se anota.
+  if (inv?.rubros?.length) {
+    const listadas = cols.flatMap(c => c.acciones.slice(0, c.compacta ? 8 : 5))
+    const todas = cols.reduce((t, c) => t + c.acciones.length, 0)
+    const suma = listadas.reduce((t, a) => t + Math.round(Number(a.monto) || 0), 0)
+    const sumaRubros = inv.rubros.reduce((t, r) => t + Math.round(r.monto), 0)
+    if (Math.round(inv.total) !== sumaRubros) ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: f.nombre, campo: 'Cuadre', marca: `El total (${pesos(inv.total)}) no es la suma de los rubros (${pesos(sumaRubros)})` })
+    if (listadas.length === todas && suma > 0 && suma !== sumaRubros) ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: 'Cabildo', logro: f.nombre, campo: 'Cuadre', marca: `Los rubros suman ${pesos(sumaRubros)} y las acciones listadas ${pesos(suma)}` })
+  }
+
   // ── Zona D · Montos por rubro ──
   if (inv?.rubros?.length) {
     trazo(doc, CB.LINEA); doc.setLineWidth(0.25); doc.line(MX, y - 2, W - MX, y - 2)
@@ -2341,18 +2352,20 @@ const iconoLogro = a => (ICONO_LOGRO.find(([re]) => re.test(`${a.accion} ${a.cif
 
 // Monto de una cifra capturada como dinero ("$24,660,599"); null si no lo es.
 const dinero = s => { const m = String(s || '').match(/^\$\s*([\d,]+(?:\.\d+)?)$/); return m ? Number(m[1].replace(/,/g, '')) : null }
-// Solo en esta página: de un millón en adelante el monto va abreviado.
-const montoCorto = (n, unidad) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)} ${unidad}` : pesos(n)
+// Montos de esta página en pesos cerrados, como en el resto del Informe.
+// (Antes se abreviaban en millones con un decimal: las tarjetas redondeadas
+// sumaban $39.57 millones y el encabezado decía $39.5.)
+const montoCorto = n => pesos(n)
 
 // Lo que publica la tarjeta de un logro. La cifra protagonista es la capturada;
 // si es dinero, el pie no la repite: lleva el lugar. Si no, el pie es la inversión.
 function tarjetaLogro(a) {
   const ci = cifraDe(a), din = ci ? dinero(ci.v) : null, monto = Number(a.monto) || 0
   return {
-    cifra: ci ? (din != null ? montoCorto(din, 'millones') : ci.v) : '',
+    cifra: ci ? (din != null ? montoCorto(din) : ci.v) : '',
     rotulo: ci ? ci.l : '',
     texto: sinPunto(a.accion),
-    pie: din != null ? sinPunto(a.lugar) : monto > 0 ? `Inversión: ${montoCorto(monto, 'mdp')}` : '',
+    pie: din != null ? sinPunto(a.lugar) : monto > 0 ? `Inversión: ${montoCorto(monto)}` : '',
     peso: Math.max(monto, din || 0),
     icono: iconoLogro(a),
   }
@@ -2369,7 +2382,7 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
   // ── Franja de cifras-resumen: todo se calcula de los logros publicados ─────
   const total = logros.reduce((t, a) => t + (Number(a.monto) || 0), 0)
   const resumen = [
-    total > 0 && [montoCorto(total, 'millones'), n >= 2 ? `de inversión en los ${enLetra} logros` : 'de inversión'],
+    total > 0 && [montoCorto(total), n >= 2 ? `de inversión en los ${enLetra} logros` : 'de inversión'],
     [String(new Set(logros.map(a => a.eje_codigo)).size), 'ejes de gobierno con logros destacados'],
     [String(new Set(logros.map(a => a.area_id)).size), 'áreas municipales responsables'],
   ].filter(Boolean)
@@ -2493,17 +2506,23 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
   y = (yFila[yFila.length - 1] ?? y) + (filas[filas.length - 1] ?? 0)
 
   // ── Cierre ────────────────────────────────────────────────────────────────
-  const yc = Math.min(Math.max(y + 4.5, PIE - 2 - ALTO_CIERRE + 4), PIE - 7)
+  // La fuente va a la derecha de la frase si cabe en el mismo renglón; si no,
+  // en uno propio debajo (antes se encimaban).
+  const frase = n >= 2 ? `Los ${enLetra} logros se detallan en los capítulos de cada eje.` : 'El logro se detalla en el capítulo de su eje.'
+  const fuentes = [...new Set(logros.map(fuenteDe).filter(Boolean))]
+  const tFuente = fuentes.join(' · ')
+  fuente(doc, F.SERIF, 'italic', T.LOGRO); const wFrase = doc.getTextWidth(frase)
+  fuente(doc, F.SANS, 'normal', T.NOTA); const wFuente = doc.getTextWidth(tFuente)
+  const lsFuente = fuentes.length && wFrase + 6 + wFuente > CW ? lineas(doc, tFuente, CW, F.SANS, 'normal', T.NOTA) : []
+  const yc = Math.min(Math.max(y + 4.5, PIE - 2 - ALTO_CIERRE + 4), PIE - 7 - lsFuente.length * 3.1)
   relleno(doc, DORADO); doc.rect(ML, yc, 22, 0.6, 'F')
   fuente(doc, F.SERIF, 'italic', T.LOGRO, TINTA)
-  const frase = n >= 2 ? `Los ${enLetra} logros se detallan en los capítulos de cada eje.` : 'El logro se detalla en el capítulo de su eje.'
   doc.text(frase, ML, yc + 5.8)
-  const fuentes = [...new Set(logros.map(fuenteDe).filter(Boolean))]
   if (fuentes.length) {
     anotarFijos(doc, ctx, fuentes, titulo, 'Fuente')
     fuente(doc, F.SANS, 'normal', T.NOTA, SUB); nuevoCampo()
-    const t = fuentes.join(' · '), w = doc.getTextWidth(t)
-    texto(doc, t, W - ML - w, yc + 5.8)
+    if (lsFuente.length) lsFuente.forEach((l, k) => texto(doc, l, ML, yc + 9.6 + k * 3.1))
+    else texto(doc, tFuente, W - ML - wFuente, yc + 5.8)
   }
   return page
 }

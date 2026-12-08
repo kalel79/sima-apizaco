@@ -51,9 +51,18 @@ function enTextos(v, fn) {
   return v
 }
 
+// Textos de una ficha (Cabildo) con los montos en pesos cerrados.
+export const conMontos = v => enTextos(v, montosEnTexto)
+
+// Monto en pesos cerrados. Se redondea una sola vez, al cargar la acción: así
+// cada total del Informe (portadas, aperturas, diez logros, Cabildo) es la
+// suma exacta de los montos que se publican y nunca difiere en un peso.
+const pesoCerrado = v => v == null || v === '' ? v : Math.round(Number(v) || 0)
+
 // Acción lista para el PDF: textos y cifra con el formato uniforme.
 export const accionConFormato = a0 => { const a = conPorcentajes(a0); return ({
   ...a,
+  monto: pesoCerrado(a.monto),
   accion: montosEnTexto(a.accion),
   descripcion: montosEnTexto(a.descripcion),
   pie_foto: montosEnTexto(a.pie_foto),

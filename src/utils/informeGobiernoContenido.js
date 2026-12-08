@@ -156,7 +156,7 @@ export const NOTA_METODOLOGICA = [
   'Un indicador aparece «sin meta» cuando no tiene meta programada al corte, aunque reporte resultado: no se califica ni entra en los promedios. Aparece «sin dato» cuando el área no ha reportado resultado.',
   'El avance promedio de un programa, un área, un eje o del Informe es el promedio del avance de sus indicadores evaluables, con un tope de 150 % por indicador: así no se mezclan unidades distintas y un indicador sobrecumplido no compensa a otro rezagado.',
   'La proyección al 31 de diciembre suma lo ya logrado y el ritmo de los tres meses previos al corte (resultado entre meta programada) aplicado a las metas de los meses que faltan. El rango probable, de 80 %, se calcula con la variación mensual del indicador; su confianza es alta, media o baja según qué tan regular ha sido. No se proyectan los indicadores sin meta, los de Fin y Propósito, que se miden al cierre, ni los que tienen menos de tres meses con captura. La proyección es una estimación estadística: no sustituye el resultado del ejercicio.',
-  'Los logros corresponden al periodo del Informe. Los beneficiarios y la inversión se informan por logro; los beneficiarios no se suman entre logros, porque una misma persona puede recibir varios.',
+  'Los logros corresponden al periodo del Informe. Los beneficiarios y la inversión se informan por logro; los beneficiarios no se suman entre logros, porque una misma persona puede recibir varios. Los montos se publican en pesos cerrados y cada total es la suma exacta de los montos que lo componen.',
   'Las cifras de los indicadores corresponden al corte del {corte} y provienen del Sistema de Información Municipal de Avance (SIMA).',
 ]
 export const GLOSARIO = [
