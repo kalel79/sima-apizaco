@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, RETOS_TITULO, AGENDA_NOTAS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, AREA_PUBLICADA, OBJETIVO_EJE, RETOS_TITULO, AGENDA_NOTAS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -237,7 +237,7 @@ export function datosEje(eje, catalogo) {
   return {
     sinMeta, sinDato: eje.sin_dato ?? Math.max(0, total - sem.reduce((t, v) => t + v, 0) - sinMeta),
     cod, n, kick, corto: pmd ? kick : nombre, nombre, color: eje.color_hex || catalogo?.color_hex || '#7B1F2C',
-    descripcion: catalogo?.descripcion || '', total: eje.total_indicadores || 0, pct: eje.pct_promedio, sem,
+    descripcion: OBJETIVO_EJE[cod] || catalogo?.descripcion || '', total: eje.total_indicadores || 0, pct: eje.pct_promedio, sem,
   }
 }
 
@@ -1415,7 +1415,9 @@ function cifrasDe(a) {
 const aHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('')
 // Línea de metadatos, igual en todas las fichas: área · periodo o fecha · lugar.
 const esAcumulado = a => String(a.fecha || '').slice(0, 10) === PERIODO_FIN
-const metaAccion = a => [a.area, esAcumulado(a) ? PERIODO_CORTO : fechaLarga(a.fecha), a.lugar].filter(Boolean).join('  ·  ')
+// Nombre del área como se publica (el del Gabinete Municipal, fase 3).
+const areaPub = a => AREA_PUBLICADA[a.area] || a.area
+const metaAccion = a => [areaPub(a), esAcumulado(a) ? PERIODO_CORTO : fechaLarga(a.fecha), a.lugar].filter(Boolean).join('  ·  ')
 const lineasMeta = (doc, a, ancho, tam = T.PIE) => lineas(doc, metaAccion(a), ancho, F.SANS, 'normal', tam)
 
 // Referencia cruzada a otro eje que trata el mismo tema. El número de página
@@ -1449,7 +1451,7 @@ export function resolverReferencias(doc, ctx) {
 // Pie de foto: siempre presente y siempre con el área y la fecha (el periodo,
 // si el logro es un acumulado). Delante va el pie capturado; en la versión
 // final, un pie con texto de plantilla se omite y queda solo el dato.
-const datoPie = a => [a.area, esAcumulado(a) ? PERIODO_CORTO : fechaCorta(a.fecha)].filter(Boolean).join(' · ')
+const datoPie = a => [areaPub(a), esAcumulado(a) ? PERIODO_CORTO : fechaCorta(a.fecha)].filter(Boolean).join(' · ')
 const pieDe = a => {
   const cap = (a.pie_foto && /\[/.test(a.pie_foto) && !OPC.borrador) ? '' : sinPunto(a.pie_foto)
   return [cap && `${cap}.`, datoPie(a) + (fuenteDe(a) ? '.' : ''), fuenteDe(a)].filter(Boolean).join(' ')
@@ -1911,7 +1913,7 @@ function medirRenglon(doc, a) {
   const inv = inversionDe(a), ci = cifraDe(a)
   const mismo = ci && inv && ci.v === inv.v
   const nRef = refDe(a) ? 1 : 0
-  const extras = [a.area, a.lugar, ci && `${ci.v} ${ci.l}`.trim(), inv && !mismo && inversionTexto(inv)].filter(Boolean).join('  ·  ')
+  const extras = [areaPub(a), a.lugar, ci && `${ci.v} ${ci.l}`.trim(), inv && !mismo && inversionTexto(inv)].filter(Boolean).join('  ·  ')
   const tMeta = lineas(doc, extras, cw, F.SANS, 'normal', T.PIE)
   const lhT = altoLinea(T.CUERPO, 1.25), lhD = altoLinea(T.TABLA, 1.4), lhM = altoLinea(T.PIE, 1.35)
   return { renglon: true, cw, tTit, tDesc, tMeta, lhT, lhD, lhM, alto: tTit.length * lhT + 1 + tDesc.length * lhD + 1.5 + (tMeta.length + nRef) * lhM + 4 }
@@ -2066,12 +2068,13 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   const seccion = `${d.corto} · Logros`
   ctx.ejeActual = d.corto
   const fotosDe = a => (fotosPorAccion.get(a.id) || []).slice(0, FOTOS_INFORME)
-  const destacada = a => fotosDe(a).length > 0 || !!diagramaDe(a)
+  // «En breve» (en_breve): renglón compacto aunque tenga foto o infografía.
+  const destacada = a => !a.en_breve && (fotosDe(a).length > 0 || !!diagramaDe(a))
   // Todos los ejes abren igual: si Planeación no marcó un logro destacado, se
   // toma el primer logro con foto del primer bloque (y se anota en pendientes).
   let principal = acciones.find(a => a.destacado_eje)
   if (!principal) {
-    principal = bloquesDe(acciones, bloques).flatMap(g => g.filas).find(a => fotosDe(a).length)
+    principal = bloquesDe(acciones, bloques).flatMap(g => g.filas).find(a => !a.en_breve && fotosDe(a).length)
     if (principal) ctx.pendientes?.push({ pag: doc.getNumberOfPages() + 1, eje: d.corto, logro: sinPunto(principal.accion), campo: 'Logro destacado', marca: 'Sin logro destacado marcado: se tomó el primero con foto' })
   }
   const resto = acciones.filter(a => a !== principal)

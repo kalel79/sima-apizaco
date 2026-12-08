@@ -59,6 +59,18 @@ import volunteerActivismFill from '@material-symbols/svg-400/rounded/volunteer_a
 import waterDropFill from '@material-symbols/svg-400/rounded/water_drop-fill.svg?raw'
 import workFill from '@material-symbols/svg-400/rounded/work-fill.svg?raw'
 import workspacePremiumFill from '@material-symbols/svg-400/rounded/workspace_premium-fill.svg?raw'
+import plumbingFill from '@material-symbols/svg-400/rounded/plumbing-fill.svg?raw'
+import trafficFill from '@material-symbols/svg-400/rounded/traffic-fill.svg?raw'
+import celebrationFill from '@material-symbols/svg-400/rounded/celebration-fill.svg?raw'
+import emergencyFill from '@material-symbols/svg-400/rounded/emergency-fill.svg?raw'
+import sportsSoccerFill from '@material-symbols/svg-400/rounded/sports_soccer-fill.svg?raw'
+import familyRestroomFill from '@material-symbols/svg-400/rounded/family_restroom-fill.svg?raw'
+import deleteFill from '@material-symbols/svg-400/rounded/delete-fill.svg?raw'
+import lightbulbFill from '@material-symbols/svg-400/rounded/lightbulb-fill.svg?raw'
+import childCareFill from '@material-symbols/svg-400/rounded/child_care-fill.svg?raw'
+import savingsFill from '@material-symbols/svg-400/rounded/savings-fill.svg?raw'
+import policyFill from '@material-symbols/svg-400/rounded/policy-fill.svg?raw'
+import shieldFill from '@material-symbols/svg-400/rounded/shield-fill.svg?raw'
 
 export const CENTRO = {
   E1: verifiedUserFill,
@@ -122,6 +134,22 @@ const L = {
   water_drop: waterDropFill,
   work: workFill,
   workspace_premium: workspacePremiumFill,
+  plumbing: plumbingFill,
+  traffic: trafficFill,
+  celebration: celebrationFill,
+  emergency: emergencyFill,
+  sports_soccer: sportsSoccerFill,
+  family_restroom: familyRestroomFill,
+  gavel: gavelFill,
+  eco: ecoFill,
+  delete: deleteFill,
+  lightbulb: lightbulbFill,
+  volunteer_activism: volunteerActivismFill,
+  handshake: handshakeFill,
+  child_care: childCareFill,
+  savings: savingsFill,
+  policy: policyFill,
+  shield: shieldFill,
 }
 
 // Programa del PMD (v_comparativo_pmd.numero) → pictograma y rótulo corto.
@@ -187,6 +215,10 @@ const AREAS = {
 }
 
 const MAX_SATELITES = 8
+
+// Temas de la portada de un eje, uno por bloque del capítulo (fase 3):
+// [[pictograma, rótulo]] → [{ svg, rotulo }].
+export const satelitesTemas = temas => temas.slice(0, MAX_SATELITES).map(([ic, rotulo]) => ({ svg: L[ic] || L.circle, rotulo }))
 
 // Satélites del diagrama de un eje: sus programas PMD con indicadores; si son
 // menos de 3, se completan con las áreas del eje. [{ svg, rotulo }]

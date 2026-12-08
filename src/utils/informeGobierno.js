@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
-import { PMD_EJE_MAP, ANEXO_PRESENTACION, RETOS_EJE } from './informeGobiernoContenido.js'
+import { PMD_EJE_MAP, ANEXO_PRESENTACION, RETOS_EJE, VARIANTES_NOMBRES, TEMAS_PORTADA, CABILDO_SIN_MONTO } from './informeGobiernoContenido.js'
 import { prepararRecursos } from './informePDF/recursos.js'
-import { satelitesEje } from './informePDF/pictogramasSvg.js'
+import { satelitesEje, satelitesTemas } from './informePDF/pictogramasSvg.js'
 import { pesos, accionConFormato, conPorcentajes, conMontos } from './informePDF/formato.js'
 import { revisarContinuidad } from './informeContinuidad.js'
 import { proyectarIndicador, resumenGrupo } from './informeProyeccion.js'
@@ -150,6 +150,18 @@ export async function generarInformeGobierno({
   // Fondo de financiamiento: opcional, pero el borrador lista quién no lo tiene.
   const sinFondo = acciones.filter(a => Number(a.monto) > 0 && !String(a.fuente_financiamiento || '').trim())
   if (sinFondo.length) ctx.pendientes.push({ pag: '—', eje: '', logro: 'Fondo de financiamiento', campo: 'Logros con inversión', marca: `${sinFondo.length} logros con inversión sin fondo de financiamiento: ${sinFondo.map(a => '#' + a.id).join(', ')}.` })
+  // Catálogo de nombres (fase 3): el borrador lista los textos que usan una
+  // variante de un área, programa o lugar, con la forma correcta.
+  todas.forEach(x => {
+    const tx = [x.accion, x.descripcion, x.lugar, x.pie_foto, x.cabildo_titulo, x.diagrama && JSON.stringify(x.diagrama)].filter(Boolean).join(' | ')
+    VARIANTES_NOMBRES.forEach(([re, forma, quitar]) => {
+      const m = (quitar ? tx.replace(quitar, '') : tx).match(re)
+      if (m) ctx.pendientes.push({ pag: '—', eje: x.eje_codigo || '', logro: '#' + x.id + ' ' + String(x.accion || '').slice(0, 60), campo: 'Catálogo de nombres', marca: `«${m[0].trim()}» debe decir «${forma}».` })
+    })
+  })
+  // Cabildo sin monto y sin motivo: sale «sin erogación»; el borrador lo lista.
+  const sinMotivo = todas.filter(a => esCabildo(a) && a.cabildo_columna && !(Number(a.monto) > 0) && !a.monto_no_capturado && !a.sin_monto_motivo && !CABILDO_SIN_MONTO.includes(a.id))
+  if (sinMotivo.length) ctx.pendientes.push({ pag: '—', eje: '', logro: 'Acciones del H. Cabildo', campo: 'Motivo sin monto', marca: `${sinMotivo.length} acciones sin monto ni motivo (sin costo, otra instancia, no reportado u otra área): ${sinMotivo.map(a => '#' + a.id).join(', ')}.` })
   // Hacienda municipal: ingresos propios y finanzas del periodo.
   entradas.push({ label: 'Hacienda municipal', page: ingresosPropios(doc, ctx) })
   haciendaFinanzas(doc, ctx)
@@ -198,7 +210,7 @@ export async function generarInformeGobierno({
       const inds = indsDe(eje)
       if (!inds.length) continue
       const areasInd = [...new Set([...inds.map(i => i.area), ...(areasRemitidas[eje.codigo] || [])].filter(Boolean))]
-      const pPag = await portadaEje(doc, ctx, d, null, satelitesEje(pmdPorEje[eje.codigo] || [], areasInd), [
+      const pPag = await portadaEje(doc, ctx, d, null, (TEMAS_PORTADA[eje.codigo] ? satelitesTemas(TEMAS_PORTADA[eje.codigo]) : satelitesEje(pmdPorEje[eje.codigo] || [], areasInd)), [
         [inds.length.toLocaleString('es-MX'), inds.length === 1 ? 'Indicador del periodo' : 'Indicadores del periodo'],
         [String(areasInd.length), areasInd.length === 1 ? 'Área participante' : 'Áreas participantes'],
       ])
@@ -223,7 +235,7 @@ export async function generarInformeGobierno({
         ? [pesos(monto), 'Inversión reportada']
         : [String(nAreas), nAreas === 1 ? 'Área participante' : 'Áreas participantes'],
     ] : []
-    const pPag = await portadaEje(doc, ctx, d, null, satelitesEje(pmdPortada, areas), cifras)
+    const pPag = await portadaEje(doc, ctx, d, null, (TEMAS_PORTADA[eje.codigo] ? satelitesTemas(TEMAS_PORTADA[eje.codigo]) : satelitesEje(pmdPortada, areas)), cifras)
     await logrosEje(doc, ctx, d, accs, fotosPorAccion, {
       bloques: bloques.filter(b => b.eje_codigo === eje.codigo), textos: { ...(textosEje[eje.codigo] || {}), remisiones: remisiones[eje.codigo] || [], retos: RETOS_EJE[eje.codigo] },
     })

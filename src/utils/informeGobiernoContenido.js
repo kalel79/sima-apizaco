@@ -222,6 +222,89 @@ export const RETOS_EJE = {
 // se genera. Clave MIR 2027 → texto de la nota.
 export const AGENDA_NOTAS = {}
 
+// ── Fase 3: coherencia editorial (aprobada el 8 dic) ─────────────────────────
+// Nombre con que se publica cada área en la línea «área · fecha · lugar» de sus
+// logros: el del Gabinete Municipal. Las áreas que no aparecen aquí salen con
+// su nombre de SIMA.
+export const AREA_PUBLICADA = {
+  'Administración': 'Dirección Administrativa',
+  'Agropecuario': 'Coordinación del Sector Agropecuario',
+  'Comunicación Social': 'Coordinación de Comunicación Social',
+  'Control Interno': 'Órgano Interno de Control',
+  'Coordinación del Módulo Canino': 'Coordinación de Módulo Canino',
+  'Desarrollo Económico': 'Dirección de Desarrollo Económico',
+  'Desarrollo Social': 'Dirección de Desarrollo Social',
+  'Despacho de Presidente': 'Despacho de la Presidencia Municipal',
+  'DIF': 'Sistema Municipal DIF',
+  'Ecología': 'Dirección de Ecología y Desarrollo Ambiental',
+  'Física y Deporte': 'Coordinación de Cultura Física y Deporte',
+  'Gobernación': 'Dirección de Gobernación',
+  'Imagen Urbana': 'Dirección de Imagen Urbana',
+  'Juventud': 'Coordinación de Juventud',
+  'Movilidad y Transporte': 'Coordinación de Movilidad Urbana y Transporte',
+  'Obras Públicas': 'Dirección de Obras Públicas',
+  'Parquímetros': 'Coordinación de Parquímetros',
+  'Planeación': 'Dirección de Planeación y Evaluación',
+  'Protección Civil': 'Coordinación de Protección Civil',
+  'Rastro': 'Rastro Municipal',
+  'Salud': 'Coordinación de Salud',
+  'Seguridad Pública': 'Dirección de Seguridad Pública',
+  'Servicios Municipales': 'Dirección de Servicios Municipales',
+  'SIPINNA': 'Coordinación SIPINNA',
+  'Tesorería': 'Tesorería Municipal',
+  'TICS': 'Coordinación de Tecnologías de la Información',
+  'Transparencia': 'Unidad de Transparencia',
+  'Turismo y Cultura': 'Dirección de Turismo y Cultura',
+}
+
+// Variantes que no deben aparecer en los textos del Informe: [patrón, forma
+// correcta, lo que se quita del texto antes de buscar (opcional)]. El
+// validador las lista en «Pendientes de captura».
+export const VARIANTES_NOMBRES = [
+  [/Joven Go\b/, 'JovenGo'],
+  [/Paraatletismo/i, 'Paratletismo'],
+  [/\bSTPARK\b/, 'STPark'],
+  [/\bríos? Atenco(?![–-]Atoyac)/i, 'río Atenco–Atoyac'],
+  [/\bApizaquito\b/, 'San Luis Apizaquito', /San Luis Apizaquito|CEBES 4 de Apizaquito/g],
+  [/\bcolonia José María Morelos/i, 'comunidad de José María Morelos'],
+  [/Seguridad Pública, Vialidad y Transporte|Seguridad Pública Municipal/, 'Dirección de Seguridad Pública'],
+  [/Dirección de la Mujer/, 'Instituto Municipal de la Mujer'],
+  [/Dirección de Parquímetros/, 'Coordinación de Parquímetros'],
+  [/\bDIF Municipal\b|\bSMDIF\b/, 'Sistema Municipal DIF'],
+  [/\bTICS\b/, 'Tecnologías de la Información'],
+]
+
+// Objetivo bajo el nombre de cada eje en su portada y en la Presentación, todos
+// en infinitivo. Los ejes que no aparecen conservan el texto del catálogo.
+export const OBJETIVO_EJE = {
+  E3: 'Prestar servicios públicos eficientes que satisfagan a la ciudadanía.',
+  TB: 'Reducir la violencia de género y los feminicidios en grado de tentativa.',
+  MS: 'Fortalecer la percepción ciudadana sobre el quehacer gubernamental.',
+  AJ: 'Fortalecer la gobernabilidad y la legitimidad mediante una gestión jurídica eficiente.',
+}
+
+// Temas de la portada de cada eje: uno por bloque del capítulo [pictograma, rótulo].
+export const TEMAS_PORTADA = {
+  E1: [['co_present', 'Policía preparada'], ['videocam', 'Tecnología y videovigilancia'], ['groups', 'Prevención'], ['traffic', 'Orden vial'], ['balance', 'Justicia cívica'], ['local_fire_department', 'Protección civil']],
+  E2: [['volunteer_activism', 'Asistencia social'], ['family_restroom', 'Tradiciones familiares'], ['emergency', 'Emergencias'], ['cardiology', 'Salud'], ['account_circle', 'Juventudes'], ['sports_soccer', 'Deporte']],
+  E3: [['water_drop', 'Agua potable'], ['plumbing', 'Drenaje y saneamiento'], ['lightbulb', 'Calles y alumbrado'], ['park', 'Parques y espacios públicos']],
+  E4: [['location_on', 'Barrio Mágico'], ['storefront', 'Comercio y emprendimiento'], ['agriculture', 'Campo apizaquense']],
+  E5: [['bar_chart', 'Planeación y evaluación'], ['savings', 'Finanzas públicas'], ['verified', 'Control interno'], ['visibility', 'Transparencia'], ['devices', 'Gobierno digital'], ['local_parking', 'Parquímetros']],
+  TA: [['delete', 'Residuos y limpia'], ['eco', 'Municipio verde'], ['school', 'Educación ambiental'], ['solar_power', 'Energía sustentable'], ['pets', 'Bienestar animal']],
+  TB: [['balance', 'Igualdad desde el gobierno'], ['front_hand', 'Vida libre de violencia'], ['work', 'Autonomía económica'], ['child_care', 'Niñas, niños y adolescentes']],
+  MS: [['forum', 'Gobierno cercano'], ['groups', 'Participación vecinal'], ['campaign', 'Comunicación con la ciudadanía']],
+  AJ: [['gavel', 'Defensa jurídica'], ['policy', 'Sindicatura']],
+}
+
+// Leyenda del Cabildo cuando la acción no lleva monto (sin_monto_motivo);
+// 'otra_area': el gasto se publica en un área del Ayuntamiento, sin leyenda.
+export const LEYENDA_SIN_MONTO = {
+  sin_costo: 'sin costo para el municipio',
+  otra_instancia: 'con recursos de otra instancia',
+  no_reportado: 'monto no reportado',
+  otra_area: '',
+}
+
 // Logro estelar de «El segundo año en diez logros» (id de la acción;
 // decisión del 8 dic 2026: el alumbrado público). Debe estar entre los diez
 // marcados; si no, se usa la regla general (el primero que abre su eje).

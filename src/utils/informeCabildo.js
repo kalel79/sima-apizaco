@@ -6,7 +6,7 @@
 // Las de Sindicatura que no lo traen son de la Síndica del directorio. La
 // página se arma con la ficha editorial del integrante (fase_informe_08).
 // Funciones puras.
-import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO } from './informeGobiernoContenido.js'
+import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO, LEYENDA_SIN_MONTO } from './informeGobiernoContenido.js'
 
 export const AREAS_CABILDO = ['Sindicatura', 'Regidurías', 'Presidencias de Comunidad']
 const SINDICA = CABILDO.find(([cargo]) => /s[ií]ndic/i.test(cargo))
@@ -49,15 +49,19 @@ export const ZONAS_FOTO = ['Logro destacado', 'Columna 1', 'Columna 2', 'Columna
 // Tlaxcala). Sus páginas hablan de gestión, nunca de inversión ni de costo.
 export const esRegiduria = p => p?.area === 'Regidurías'
 // «Sin erogación» en toda la sección del Cabildo (no «sin costo»).
-const sinGasto = () => 'sin erogación'
+// Fase 3: la leyenda depende del motivo capturado (sin_monto_motivo): sin costo
+// para el municipio, con recursos de otra instancia o monto no reportado; si el
+// gasto se publica en un área del Ayuntamiento, sin leyenda. Sin motivo queda
+// «sin erogación» y el borrador lo lista.
+const sinGasto = (_reg, a) => a?.sin_monto_motivo in LEYENDA_SIN_MONTO ? LEYENDA_SIN_MONTO[a.sin_monto_motivo] : 'sin erogación'
 const conMonto = (a, reg) => reg ? `gestión por ${pesos(a.monto)}` : pesos(a.monto)
 // Lo que se imprime en lugar del monto cuando la acción no lo lleva.
-export const notaMonto = (a, reg = false) => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : sinGasto(reg)
+export const notaMonto = (a, reg = false) => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : sinGasto(reg, a)
 // Acciones que se publican a propósito sin monto ni leyenda y no detienen la
 // versión final (CABILDO_SIN_MONTO).
 const sinMontoAprobado = a => CABILDO_SIN_MONTO.includes(a.id)
 // En la página, el monto sin capturar no se imprime: el renglón va sin monto.
-const notaPagina = (a, reg) => Number(a.monto) > 0 || a.monto_no_capturado || sinMontoAprobado(a) ? '' : sinGasto(reg)
+const notaPagina = (a, reg) => Number(a.monto) > 0 || a.monto_no_capturado || sinMontoAprobado(a) ? '' : sinGasto(reg, a)
 const sinPunto = t => String(t || '').replace(/\.\s*$/, '')
 const enOrden = (x, y) => (x.cabildo_orden ?? 999) - (y.cabildo_orden ?? 999) || String(x.fecha || '').localeCompare(String(y.fecha || '')) || x.id - y.id
 // Acciones de una columna (1–3), en su orden editorial.
