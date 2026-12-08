@@ -1800,9 +1800,26 @@ function planBloque(doc, a, fotos, objetivo = 0) {
         const [lo, hi] = altosMarco(quedan, W3, BAJA), b2 = base + (dos.ls.length ? dos.alto + BASE : 0), ap = altoPie(pieF)
         formas.push({ tipo: 'C2', pref: 0, min: b2 + lo + ap, max: b2 + hi + ap, plan: obj => { const h = acotar(obj - b2 - ap, lo, hi); return { ...comun, dos, franja: h, pieF, alto: b2 + h + ap } } })
       }
+      if (quedan.length === 1) {
+        // C3: texto en dos columnas y la foto a 6 columnas (de 16:9 a 3:2).
+        // Solo cuando la página tiene espacio que las otras formas no llenan.
+        const [hLo, hHi] = altosMarco(quedan, CW, { rMax: R16, rMin: 1.5, hMax: 125 })
+        const dos = medirDos(doc, a, false), pieH = pie(CW), ap = altoPie(pieH)
+        const b3 = base + (dos.ls.length ? dos.alto + BASE : 0)
+        if (hHi > hLo + 1) formas.push({ tipo: 'C3', pref: 2, min: b3 + hLo + ap, max: b3 + hHi + ap, plan: obj => { const h = acotar(obj - b3 - ap, hLo, hHi); return { ...comun, dos, heroe: h, pieH, alto: b3 + h + ap } } })
+      }
     } else {
       const dos = medirDos(doc, a, false, resto), alto = base - (dos.ls.length ? 0 : BASE) + dos.alto
       formas.push({ tipo: 'C', pref: 0, min: alto, max: alto, plan: () => ({ ...comun, dos, alto }) })
+      if (fotoLado) {
+        // C3 con la única foto: en vez de ir junto a la tarjeta, baja a 6
+        // columnas bajo el texto, para llenar una página que quedaría con hueco.
+        const [hLo, hHi] = altosMarco(bmps, CW, { rMax: R16, rMin: 1.5, hMax: 125 })
+        const filaS = Math.max(dh, lado.alto), baseS = tit.alto + 1 + filaS + BASE
+        const dosS = medirDos(doc, a, false), pieH = pie(CW), ap = altoPie(pieH)
+        const b3 = baseS + (dosS.ls.length ? dosS.alto + BASE : 0)
+        if (hHi > hLo + 1) formas.push({ tipo: 'C3', pref: 2, min: b3 + hLo + ap, max: b3 + hHi + ap, plan: obj => { const h = acotar(obj - b3 - ap, hLo, hHi); return { ...comun, fotoLado: null, fila: filaS, dos: dosS, heroe: h, pieH, alto: b3 + h + ap } } })
+      }
     }
   } else if (n) {
     // A: foto y texto, medio y medio; las fotos no rebasan al texto.
@@ -1903,8 +1920,12 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
     const quedan = m.fotoLado ? fotos.slice(1) : fotos
     if (m.fA) fila(m.fA, yy, quedan, false)
     else {
-      if (m.dos.ls.length) yy = dibujarDos(doc, ctx, a, m.dos, yy, col) + (m.franja ? BASE : 0)
+      if (m.dos.ls.length) yy = dibujarDos(doc, ctx, a, m.dos, yy, col) + (m.franja || m.heroe ? BASE : 0)
       if (m.franja) franja(m.franja, m.pieF, yy, quedan)
+      if (m.heroe) {
+        ponerFoto(doc, ctx, a, quedan[0], ML, yy, CW, m.heroe)
+        if (m.pieH.length) pieFoto(doc, m.pieH, ML, yy + m.heroe + 4.2)
+      }
     }
   }
   return y + m.alto
@@ -2260,7 +2281,9 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
     // El subtítulo nunca queda solo al pie: necesita 140 pt libres después y
     // que quepa al menos un logro de su grupo.
     const tras = libre() - altoTitulo
-    const cabe = pend[0].min.alto <= tras
+    // Basta con que quepa alguno de sus logros: el más grande que quepa se
+    // adelanta dentro del mismo bloque (decisión del 8 dic 2026).
+    const cabe = pend.some(p => p.min.alto <= tras)
     if (buf.length && (tras < 140 * PT || !cabe)) cierra()
     else if (!buf.length && y0 > 31 && (tras < 140 * PT || !cabe)) cierra()
     buf.push({ titulo: g, tt, tp, h: altoTitulo }); usado += altoTitulo
@@ -2268,9 +2291,11 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
     while (pend.length) {
       let i = 0
       if (pend[0].min.alto > libre()) {
-        // El orden editorial manda: ya no se adelanta otro logro para llenar
-        // la página, porque rompería el orden dentro del bloque.
+        // Para no dejar huecos al pie, se adelanta el logro más grande del
+        // mismo bloque que sí cabe (decisión del 8 dic 2026). Nunca se toma
+        // un logro de otro bloque ni de otro eje.
         i = -1
+        pend.forEach((p, j) => { if (j && p.min.alto <= libre() && (i < 0 || p.min.alto > pend[i].min.alto)) i = j })
         if (i < 0) {
           // Nada cabe: página nueva. Si la página ya solo tiene el subtítulo
           // o está vacía, el logro se coloca aunque no quepa completo.
@@ -3484,12 +3509,17 @@ export function pies(doc, ctx, textoCentro, borrador = false) {
     }
     if (ctx.portadas.has(p)) continue
     doc.setPage(p)
-    trazo(doc, LINEA); doc.setLineWidth(0.2); doc.line(ML, H - 13, W - ML, H - 13)
-    versalitas(doc, 'H. Ayuntamiento de Apizaco · 2024 – 2027', ML, H - 8.5, { estilo: 'normal' })
-    fuente(doc, F.SANS, 'normal', T.ROTULO, [160, 150, 150])
-    doc.text(textoCentro, W / 2, H - 8.5, { align: 'center' })
-    fuente(doc, F.SANS, 'bold', T.TABLA, GUINDA)
-    doc.text(String(p), W - ML, H - 8.3, { align: 'right' })
+    // Folio al centro, entre dos filetes dorados; debajo, la institución a la
+    // izquierda y el periodo a la derecha (diseño del 8 dic 2026).
+    const yF = H - 11.8, num = String(p)
+    fuente(doc, F.SERIF, 'normal', T.CUERPO + 1, GUINDA)
+    const hueco = doc.getTextWidth(num) / 2 + 4
+    trazo(doc, DORADO); doc.setLineWidth(0.25)
+    doc.line(ML, yF, W / 2 - hueco, yF); doc.line(W / 2 + hueco, yF, W - ML, yF)
+    doc.text(num, W / 2, yF + 1.2, { align: 'center' })
+    versalitas(doc, 'H. Ayuntamiento de Apizaco · 2024 – 2027', ML, H - 6.6, { color: SUB, estilo: 'normal' })
+    fuente(doc, F.SERIF, 'italic', T.PIE, SUB)
+    doc.text(textoCentro, W - ML, H - 6.6, { align: 'right' })
   }
 }
 
