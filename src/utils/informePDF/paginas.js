@@ -8,6 +8,7 @@ import { artePortadaPrincipal, artePortadaEje, recortarFoto, fotoPDF, esDocument
 import { CENTRO } from './pictogramasSvg.js'
 import { dibujarDiagrama, dibujarIcono, diagramaValido, DIAGRAMA_RATIO } from './diagramas.js'
 import { pesos, PCT, porcentajes } from './formato.js'
+import { proyectarIndicador, resumenGrupo, promedioAcotado, semaforoDeCumplimiento, MOTIVO } from '../informeProyeccion.js'
 import { ocultaCifra } from './infografiasSvg.js'
 import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
@@ -889,9 +890,9 @@ const verdeDe = d => {
   const con = d.sem.reduce((s, v) => s + v, 0)
   return { con, verde: d.sem[0] + d.sem[1], txt: con ? `${Math.round((d.sem[0] + d.sem[1]) / con * 100)}${PCT}` : '—' }
 }
-const NOTA_ANEXO = '«Evaluables» son los indicadores con meta programada y resultado al corte; sobre ellos se calculan «en verde» (óptimo y adecuado) y el avance promedio, que es el resultado acumulado entre la meta acumulada. «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. Un programa del Plan tiene avance si al menos uno de sus indicadores es evaluable.'
+const NOTA_ANEXO = '«Evaluables» son los indicadores con meta programada y resultado al corte; sobre ellos se calculan «en verde» (óptimo y adecuado) y el avance promedio: el promedio del avance de cada indicador (resultado acumulado entre meta acumulada), con tope de 150 % por indicador. «Al cierre» es la proyección estadística al 31 de diciembre con el mismo método (ver la nota metodológica). «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. Un programa del Plan tiene avance si al menos uno de sus indicadores es evaluable.'
 
-export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAvance, corteTexto }) {
+export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAvance, corteTexto, proyEje = {}, total: totalInforme = null }) {
   let y = nuevaPagina(doc, ctx, 'Anexo estadístico')
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, 'Anexo estadístico', 'Indicadores de desempeño')
@@ -918,12 +919,13 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
   doc.text('Resultados por eje', ML, y)
   y += 6.5
-  const xb = ML + 84, wb = 40, x1 = ML + 147, x2 = ML + 162, x3 = W - ML
+  const xb = ML + 76, wb = 34, x1 = ML + 128, x2 = ML + 143, x3 = ML + 160, x4 = W - ML
   versalitas(doc, 'Eje', ML, y)
-  versalitas(doc, 'Semáforo', xb, y)
+  versalitas(doc, 'Semáforo al corte', xb, y)
   versalitas(doc, 'Evaluables', x1, y, { align: 'right' })
   versalitas(doc, 'En verde', x2, y, { align: 'right' })
   versalitas(doc, 'Avance', x3, y, { align: 'right' })
+  versalitas(doc, 'Al cierre', x4, y, { align: 'right' })
   trazo(doc, TINTA); doc.setLineWidth(0.4); doc.line(ML, y + 2, W - ML, y + 2)
   y += 2
   const filaH = 10.6
@@ -931,7 +933,7 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
     const col = hexARgb(d.color), v = verdeDe(d)
     relleno(doc, col); doc.rect(ML, y + 3, 9, 4.6, 'F')
     versalitas(doc, claveVisible(d.cod), ML + 4.5, y + 6.2, { color: BLANCO, align: 'center' })
-    const nl = lineas(doc, d.nombre, 70, F.SANS, 'normal', T.TABLA).slice(0, 2)
+    const nl = lineas(doc, d.nombre, 62, F.SANS, 'normal', T.TABLA).slice(0, 2)
     fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
     nl.forEach((l, i) => doc.text(l, ML + 12, y + (nl.length > 1 ? 4.6 : 6.4) + i * 3.6))
     barraSem(doc, xb, y + 3.4, wb, 3.8, conteosDe(d))
@@ -940,9 +942,22 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
     fuente(doc, F.SANS, 'bold', T.TABLA, TINTA)
     doc.text(v.txt, x2, y + 6.4, { align: 'right' })
     doc.text(pct(d.pct), x3, y + 6.4, { align: 'right' })
+    fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
+    doc.text(pct(proyEje[d.cod]?.cierre), x4, y + 6.4, { align: 'right' })
     y += filaH
     trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(ML, y, W - ML, y)
   })
+  // Total del Informe: mismo método que cada eje (promedio con tope).
+  if (totalInforme) {
+    trazo(doc, TINTA); doc.setLineWidth(0.35); doc.line(ML, y, W - ML, y)
+    fuente(doc, F.SANS, 'bold', T.TABLA, TINTA)
+    doc.text('Total del Informe', ML + 12, y + 5.6)
+    doc.text(`${con} de ${total}`, x1, y + 5.6, { align: 'right' })
+    doc.text(con ? `${Math.round(verde / con * 100)}${PCT}` : '—', x2, y + 5.6, { align: 'right' })
+    doc.text(pct(totalInforme.avance), x3, y + 5.6, { align: 'right' })
+    doc.text(pct(totalInforme.cierre), x4, y + 5.6, { align: 'right' })
+    y += 9
+  }
   y += 5
   fuente(doc, F.SANS, 'normal', T.NOTA, SUB)
   doc.text(doc.splitTextToSize(NOTA_ANEXO, CW), ML, y)
@@ -962,135 +977,199 @@ const rotuloSem = k => ESTADOS.find(e => e.k === (k ?? null))?.l || 'Sin dato'
 
 // Ocupación mínima de una página interior (fracción del alto útil).
 const OCUPA_MIN = 0.4
-const ocupacion = y => (y - 22) / (PIE - 22)
 
-// El anexo de un eje se arma con la densidad de tabla que no deja una última
-// página casi vacía: primero la normal; si la cola queda por debajo del
-// mínimo, tablas más apretadas (para ahorrar la página) o más holgadas (para
-// llenarla). Se dibuja, se mide y se descarta hasta dar con la mejor.
-export function resultadosEje(doc, ctx, d, indicadores, pmdList) {
-  const antes = doc.getNumberOfPages()
-  const borra = () => { while (doc.getNumberOfPages() > antes) doc.deletePage(doc.getNumberOfPages()) }
-  const intenta = aire => { const yFin = dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire); return { aire, pags: doc.getNumberOfPages() - antes, cola: ocupacion(yFin) } }
-  const sirve = r => r.pags === 1 || r.cola >= OCUPA_MIN
-  let r = intenta(1.7)
-  if (sirve(r)) return
-  const pruebas = [r]
-  for (const aire of [1.4, 1.1, 2.1, 2.5, 2.9]) {
-    borra(); r = intenta(aire); pruebas.push(r)
-    if (sirve(r)) return
+// ── Anexo estadístico de un eje: por programa del PMD ────────────────────────
+// Hoja de panorama (avance al corte → proyección al cierre de cada programa) y
+// fichas de programa con la trayectoria y la proyección de cada indicador.
+// Método en informeProyeccion.js. `programas`: [{ numero, nombre, inds }] en
+// el orden del Plan (los indicadores sin programa van al final); cada
+// indicador ya trae `proy` (proyectarIndicador) y su serie mensual.
+const NOTA_PROYECCION = 'Proyección estadística con base en el comportamiento al corte; no sustituye el resultado del ejercicio.'
+const colorSem = k => SEM.find(s => s.k === k)?.c || GRIS_META
+const pctCorto = v => v == null ? '—' : `${Math.round(v * 100)}${PCT}`
+
+// Gráfica de la proyección de un programa: escala de 40 a 160 % con las zonas
+// del semáforo; círculo hueco = avance al corte, lleno = proyección, barra = rango.
+const ESC0 = 0.4, ESC1 = 1.6
+function escalaProyeccion(doc, x, y, w, h, g) {
+  const X = v => x + (Math.max(ESC0, Math.min(ESC1, v)) - ESC0) / (ESC1 - ESC0) * w
+  ;[[ESC0, 0.7, [251, 233, 233]], [0.7, 0.9, [253, 244, 223]], [0.9, 1.1, [230, 244, 234]], [1.1, ESC1, [220, 239, 225]]]
+    .forEach(([a, b, c]) => { relleno(doc, c); doc.rect(X(a), y, X(b) - X(a), h, 'F') })
+  trazo(doc, GRIS_META); doc.setLineWidth(0.2); doc.setLineDashPattern([0.6, 0.6], 0); doc.line(X(1), y, X(1), y + h); doc.setLineDashPattern([], 0)
+  if (!g) return
+  const yc = y + h / 2
+  if (g.cierre != null) {
+    const c = colorSem(semaforoDeCumplimiento(g.cierre))
+    opacidad(doc, 0.3, () => { relleno(doc, c); doc.rect(X(g.cierreBajo), yc - 1.1, Math.max(0.6, X(g.cierreAlto) - X(g.cierreBajo)), 2.2, 'F') })
+    if (g.avance != null) { trazo(doc, TINTA); doc.setLineWidth(0.25); doc.line(X(g.avance), yc, X(g.cierre), yc) }
+    relleno(doc, c); doc.circle(X(g.cierre), yc, 1.25, 'F')
   }
-  // Ninguna cumple: la de menos páginas y, entre ellas, la cola más llena.
-  const mejor = pruebas.sort((x, y) => x.pags - y.pags || y.cola - x.cola)[0]
-  if (mejor.aire !== r.aire) { borra(); intenta(mejor.aire) }
+  if (g.avance != null) { relleno(doc, BLANCO); trazo(doc, TINTA); doc.setLineWidth(0.3); doc.circle(X(g.avance), yc, 1.1, 'FD') }
 }
 
-// `aire`: relleno vertical de las celdas (mm). Devuelve la Y donde termina.
-function dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire) {
-  const col = hexARgb(d.color)
-  const seccion = `Anexo · ${d.corto}`
-  let y = nuevaPagina(doc, ctx, seccion, col)
+// Trayectoria de un indicador: meta acumulada (gris), resultado acumulado
+// (color del eje), proyección punteada al cierre con su rango sombreado.
+function trayectoria(doc, x, y, w, h, p, mes, col) {
+  const top = Math.max(p.acM[11] || 0, p.alto, ...p.acR) * 1.06 || 1
+  const X = k => x + 1 + k / 11 * (w - 2), Y = v => y + h - 1 - v / top * (h - 2)
+  trazo(doc, [230, 222, 220]); doc.setLineWidth(0.2); doc.line(X(mes - 1), y, X(mes - 1), y + h)
+  trazo(doc, GRIS_META); doc.setLineWidth(0.3)
+  for (let k = 1; k < 12; k++) doc.line(X(k - 1), Y(p.acM[k - 1]), X(k), Y(p.acM[k]))
+  const c = colorSem(semaforoDeCumplimiento(p.cierre)), R = p.acR[mes - 1] ?? 0
+  if (mes < 12) opacidad(doc, 0.22, () => { relleno(doc, c); doc.triangle(X(mes - 1), Y(R), X(11), Y(p.alto), X(11), Y(p.bajo), 'F') })
+  trazo(doc, col); doc.setLineWidth(0.5)
+  for (let k = 1; k < mes; k++) doc.line(X(k - 1), Y(p.acR[k - 1]), X(k), Y(p.acR[k]))
+  if (mes < 12) { doc.setLineWidth(0.35); doc.setLineDashPattern([0.8, 0.6], 0); doc.line(X(mes - 1), Y(R), X(11), Y(p.P)); doc.setLineDashPattern([], 0) }
+  relleno(doc, c); doc.circle(X(11), Y(p.P), 0.75, 'F')
+}
+
+export function resultadosEje(doc, ctx, d, indicadores, programas = [], mes = 8, corteLargo = '') {
+  const col = hexARgb(d.color), seccion = `Anexo · ${d.corto}`
+  const nueva = () => nuevaPagina(doc, ctx, seccion, col)
+  let y = nueva()
   ;(ctx.pagAnexo ||= {})[d.cod] = doc.getNumberOfPages()
-  y = apertura(doc, y + 4, `Anexo estadístico · ${d.kick}`, d.nombre, col)
+  y = apertura(doc, y + 4, `Anexo estadístico · ${d.kick}`, d.nombre, col) - 4
+  const g = resumenGrupo(indicadores)
   const v = verdeDe(d)
-  y = franjaCifras(doc, y, [
+  fuente(doc, F.SANS, 'normal', T.TABLA, SUB)
+  doc.text(`Avance al ${corteLargo} y proyección al 31 de diciembre, por programa del Plan Municipal de Desarrollo.`, ML, y)
+  y = franjaCifras(doc, y + 3, [
     [num(d.total), 'Indicadores'],
     [`${v.con} de ${d.total}`, 'Evaluables al corte'],
-    [v.txt, `En verde (${v.verde} de ${v.con})`],
-    [pct(d.pct), 'Avance promedio'],
+    [v.txt, `En verde al corte (${v.verde} de ${v.con})`],
+    [pct(g.avance), 'Avance promedio al corte'],
+    [pct(g.cierre), g.cierre == null ? 'Proyección al cierre' : `Proyección al cierre (${pctCorto(g.cierreBajo)} – ${pctCorto(g.cierreAlto)})`],
   ], col)
+  // Cuadre: los indicadores de los programas suman el total del eje.
+  const enProgramas = programas.reduce((t, p) => t + p.inds.length, 0)
+  if (enProgramas !== indicadores.length) ctx.pendientes?.push({ pag: doc.getNumberOfPages(), eje: d.corto, logro: 'Anexo estadístico', campo: 'Cuadre', marca: `Los programas suman ${enProgramas} indicadores y el eje tiene ${indicadores.length}` })
 
-  versalitas(doc, 'Semáforo', ML, y, { color: col })
-  barraSem(doc, ML, y + 3, CW, 6.5, conteosDe(d), true)
-  leyendaSem(doc, ML, y + 15, CW, conteosDe(d))
-  y += 26
+  versalitas(doc, 'Semáforo al corte', ML, y, { color: col })
+  barraSem(doc, ML, y + 3, CW, 6, conteosDe(d), true)
+  leyendaSem(doc, ML, y + 14, CW, conteosDe(d))
+  y += 23
 
-  // Avance por área: todas las áreas del eje, en escala de 0 a 150 %. El
-  // promedio solo cuenta indicadores con meta; la barra que rebasa la escala
-  // lleva una marca de corte.
-  const porArea = new Map()
-  indicadores.forEach(i => {
-    const r = porArea.get(i.area) || { res: 0, meta: 0, n: 0 }
-    r.n++
-    if (i.pct_cumplimiento != null) { r.res += i.resultado; r.meta += i.meta_evaluable }
-    porArea.set(i.area, r)
-  })
-  const areas = [...porArea.entries()].map(([a, r]) => ({ a, v: r.meta > 0 ? r.res / r.meta : null }))
-    .sort((p, q) => (q.v ?? -1) - (p.v ?? -1))
-  if (areas.length) {
-    versalitas(doc, 'Avance promedio por área', ML, y, { color: col })
-    const bx0 = ML + 62, bx1 = W - ML - 20, bmax = 1.5
-    const bv = val => bx0 + Math.min(val, bmax) / bmax * (bx1 - bx0)
-    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`100${PCT}`, bv(1), y, { align: 'center' })
-    y += 3
-    const y0 = y
-    areas.forEach(r => {
-      fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
-      const t = doc.splitTextToSize(r.a || '—', 58)
-      doc.text(t[0] + (t.length > 1 ? '…' : ''), ML, y + 3.6)
-      relleno(doc, [240, 234, 233]); doc.rect(bx0, y + 1, bx1 - bx0, 3.6, 'F')
-      if (r.v != null) {
-        relleno(doc, col); doc.rect(bx0, y + 1, Math.max(0.4, bv(r.v) - bx0), 3.6, 'F')
-        if (r.v > bmax) { relleno(doc, BLANCO); [3.2, 1.8].forEach(k => doc.rect(bx1 - k, y + 0.6, 0.6, 4.4, 'F')) }
-      }
-      fuente(doc, F.SANS, 'bold', T.TABLA, r.v == null ? SUB : TINTA)
-      doc.text(r.v == null ? 'sin meta o dato' : pct(r.v), bx1 + 1.8, y + 3.8)
-      y += 6.6
+  // ── Panorama por programa ──
+  const XN = ML + 6, WN = 70, XG = ML + 80, WG = 58, XA = ML + 158, XP = W - ML
+  const cab = yy => {
+    versalitas(doc, '#', ML, yy); versalitas(doc, 'Programa del Plan Municipal de Desarrollo', XN, yy)
+    versalitas(doc, 'Al corte → al cierre', XG, yy); versalitas(doc, 'Avance', XA, yy, { align: 'right' }); versalitas(doc, 'Proyección', XP, yy, { align: 'right' })
+    trazo(doc, TINTA); doc.setLineWidth(0.35); doc.line(ML, yy + 1.8, W - ML, yy + 1.8)
+    return yy + 2.4
+  }
+  if (programas.length) {
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA); doc.text('Programas: avance al corte y proyección al cierre', ML, y)
+    y = cab(y + 6.5)
+    programas.forEach((p, i) => {
+      p.g = resumenGrupo(p.inds)
+      const ln = lineas(doc, p.nombre, WN, F.SANS, 'bold', T.TABLA).slice(0, 2)
+      const h = Math.max(9, ln.length * 3.4 + 5)
+      if (y + h > PIE - 14) { y = cab(nueva() + 4) }
+      fuente(doc, F.SANS, 'bold', T.CUERPO, col); doc.text(p.numero == null ? '—' : String(i + 1), ML, y + 4.2)
+      fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); ln.forEach((l, k) => doc.text(l, XN, y + 3.8 + k * 3.4))
+      fuente(doc, F.SANS, 'normal', T.ROTULO, SUB)
+      doc.text(p.inds.length ? `${p.inds.length} indicador${p.inds.length > 1 ? 'es' : ''} · ${p.g.evaluables} evaluable${p.g.evaluables === 1 ? '' : 's'}` : 'Sin indicadores asignados', XN, y + 3.8 + ln.length * 3.4)
+      const yg = y + (h - 5) / 2
+      if (p.g.avance == null && p.g.cierre == null) {
+        escalaProyeccion(doc, XG, yg, WG, 5, null)
+        fuente(doc, F.SERIF, 'italic', T.PIE, SUB); doc.text(p.inds.length ? 'Se mide al cierre o sin meta al corte' : 'Sin indicadores', XG + 2, yg + 3.4)
+      } else escalaProyeccion(doc, XG, yg, WG, 5, p.g)
+      fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); doc.text(pct(p.g.avance), XA, y + 4.2, { align: 'right' })
+      fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text('al corte', XA, y + 7.4, { align: 'right' })
+      if (p.g.cierre != null) {
+        const k = semaforoDeCumplimiento(p.g.cierre)
+        fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); doc.text(pct(p.g.cierre), XP, y + 4.2, { align: 'right' })
+        fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`${rotuloSem(k)} al cierre`, XP, y + 7.4, { align: 'right' })
+      } else { fuente(doc, F.SERIF, 'italic', T.PIE, SUB); doc.text('Sin proyección', XP, y + 5, { align: 'right' }) }
+      y += h
+      trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(ML, y, W - ML, y)
     })
-    trazo(doc, TINTA); doc.setLineWidth(0.25); doc.setLineDashPattern([0.8, 0.7], 0)
-    doc.line(bv(1), y0 - 1, bv(1), y); doc.setLineDashPattern([], 0)
+    // Escala y leyenda.
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB)
+    ;[0.4, 0.7, 0.9, 1.1, 1.6].forEach(t => doc.text(`${Math.round(t * 100)}${PCT}`, XG + (t - ESC0) / (ESC1 - ESC0) * WG, y + 3.2, { align: 'center' }))
     y += 7
+    relleno(doc, BLANCO); trazo(doc, TINTA); doc.setLineWidth(0.3); doc.circle(ML + 1.2, y - 1, 1.1, 'FD')
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text('Avance al corte', ML + 3.5, y)
+    relleno(doc, SEM[1].c); doc.circle(ML + 31, y - 1, 1.2, 'F'); doc.text('Proyección al cierre (color: semáforo pronosticado)', ML + 33.5, y)
+    opacidad(doc, 0.3, () => { relleno(doc, SEM[1].c); doc.rect(ML + 104, y - 2.1, 6, 2.2, 'F') }); doc.text('Rango probable (80 %)', ML + 111.5, y)
+    y += 4.5
+    lineas(doc, `${g.verdeCierre} de ${g.proyectables} indicadores proyectables cerrarían en verde. ${NOTA_PROYECCION}`, CW, F.SANS, 'normal', T.NOTA).forEach(l => { fuente(doc, F.SANS, 'normal', T.NOTA, SUB); doc.text(l, ML, y); y += 3 })
+    y += 6
   }
 
-  if (y + 40 > PIE) y = nuevaPagina(doc, ctx, seccion, col)
-  fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
-  doc.text('Indicadores, metas y resultados', ML, y)
-  const estilos = { cellPadding: { top: aire, bottom: aire, left: 1.8, right: 1.8 } }
-  const semInd = indicadores.map(i => i.semaforo ?? null)
-  tabla(doc, ctx, seccion, col, {
-    startY: y + 3.5,
-    head: [['Clave', 'Indicador', 'Área', 'Meta', 'Resultado', 'Avance', 'Semáforo']],
-    body: indicadores.map(i => [i.clave || '—', i.indicador || '—', i.area || '—', numDec(i.meta_evaluable), numDec(i.resultado), pct(i.pct_cumplimiento), rotuloSem(i.semaforo)]),
-    styles: estilos,
-    columnStyles: {
-      0: { cellWidth: 24, textColor: SUB, fontSize: T.ROTULO }, 1: { cellWidth: 'auto' }, 2: { cellWidth: 27, textColor: SUB },
-      3: { cellWidth: 14, halign: 'right' }, 4: { cellWidth: 16, halign: 'right' }, 5: { cellWidth: 15, halign: 'right', fontStyle: 'bold' },
-      6: { cellWidth: 21, cellPadding: { left: 6, right: 1.5, top: aire, bottom: aire } },
-    },
-    didParseCell: data => {
-      celdaSem.didParseCell(data, 6)
-      if (data.section === 'body' && indicadores[data.row.index]?.pct_cumplimiento == null && data.column.index !== 6) data.cell.styles.textColor = SUB
-    },
-    didDrawCell: data => celdaSem.didDrawCell(doc, data, 6, semInd),
+  // ── Ficha de cada programa con sus indicadores ──
+  const IX = ML, IW = 66, AX = ML + 86, TX = ML + 92, TW = 46, CX = W - ML
+  const cabInd = yy => {
+    versalitas(doc, 'Indicador', IX, yy); versalitas(doc, 'Al corte', AX, yy, { align: 'right' })
+    versalitas(doc, `Ene → Dic`, TX, yy); versalitas(doc, 'Al cierre', CX, yy, { align: 'right' })
+    trazo(doc, TINTA); doc.setLineWidth(0.3); doc.line(ML, yy + 1.8, W - ML, yy + 1.8)
+    return yy + 2.6
+  }
+  programas.forEach((p, i) => {
+    if (!p.inds.length) return
+    const tt = lineas(doc, p.nombre, CW, F.SERIF, 'normal', T.SECCION)
+    const altoCab = 6 + tt.length * 5.4 + 9 + 5
+    const primera = medirInd(doc, p.inds[0], IW)
+    if (y + altoCab + primera > PIE) y = nueva() + 2
+    versalitas(doc, p.numero == null ? 'Sin programa del Plan' : `Programa ${i + 1} del Plan Municipal de Desarrollo`, ML, y + 2, { color: col })
+    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA); tt.forEach((l, k) => doc.text(l, ML, y + 8 + k * 5.4))
+    y += 8 + (tt.length - 1) * 5.4 + 3.5
+    fuente(doc, F.SANS, 'normal', T.TABLA, [58, 46, 48])
+    const rango = p.g.cierre == null ? '' : ` (rango ${pctCorto(p.g.cierreBajo)} – ${pctCorto(p.g.cierreAlto)})`
+    doc.text(`${p.inds.length} indicador${p.inds.length > 1 ? 'es' : ''} · ${p.g.evaluables} evaluable${p.g.evaluables === 1 ? '' : 's'} · avance al corte ${pct(p.g.avance)} · proyección al cierre ${pct(p.g.cierre)}${rango}`, ML, y)
+    y = cabInd(y + 6)
+    p.inds.forEach(ind => {
+      const h = medirInd(doc, ind, IW)
+      if (y + h > PIE) y = cabInd(nueva() + 4)
+      filaInd(doc, ind, y, h, { IX, IW, AX, TX, TW, CX, mes, col })
+      y += h
+      trazo(doc, LINEA); doc.setLineWidth(0.15); doc.line(ML, y, W - ML, y)
+    })
+    y += 7
   })
+  // Leyenda de la trayectoria, al pie del eje.
+  if (y + 8 > PIE) y = nueva() + 2
+  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB)
+  trazo(doc, col); doc.setLineWidth(0.5); doc.line(ML, y - 1, ML + 5, y - 1); doc.text('Resultado acumulado', ML + 6.5, y)
+  doc.setLineDashPattern([0.8, 0.6], 0); doc.line(ML + 36, y - 1, ML + 41, y - 1); doc.setLineDashPattern([], 0); doc.text('Proyección', ML + 42.5, y)
+  trazo(doc, GRIS_META); doc.setLineWidth(0.3); doc.line(ML + 60, y - 1, ML + 65, y - 1); doc.text('Meta acumulada', ML + 66.5, y)
+  opacidad(doc, 0.25, () => { relleno(doc, SEM[1].c); doc.rect(ML + 90, y - 2.2, 5, 2.4, 'F') }); doc.text('Rango probable (80 %) · línea vertical: corte', ML + 96.5, y)
+  return doc.getNumberOfPages()
+}
 
-  if (pmdList?.length) {
-    let yy = doc.lastAutoTable.finalY + 11
-    if (yy + 30 > PIE) yy = nuevaPagina(doc, ctx, seccion, col) + 4
-    fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
-    doc.text('Programas del Plan Municipal de Desarrollo', ML, yy)
-    // Mismo criterio que los indicadores: sin evaluables, el programa va «Sin
-    // meta» si sus indicadores reportan pero no tienen meta, y «Sin dato» si no.
-    const semPmd = pmdList.map(p => {
-      const val = p.pct_promedio
-      if (val == null) return (p.sin_meta || 0) > 0 ? SIN_META : null
-      return val >= 110 ? 'ÓPTIMO' : val >= 90 ? 'ADECUADO' : val >= 70 ? 'RIESGO' : 'CRÍTICO'
-    })
-    tabla(doc, ctx, seccion, col, {
-      startY: yy + 3.5,
-      head: [['#', 'Programa', 'Indicadores', 'Evaluables', 'Avance', 'Semáforo']],
-      body: pmdList.map((p, i) => [i + 1, p.programa_nombre || '—', p.total_indicadores || 0, p.indicadores_con_avance || 0, pctPMD(p.pct_promedio), p.total_indicadores ? rotuloSem(semPmd[i]) : 'Sin indicadores']),
-      styles: estilos,
-      columnStyles: {
-        0: { cellWidth: 8, halign: 'center', textColor: SUB }, 1: { cellWidth: 'auto' },
-        2: { cellWidth: 19, halign: 'center' }, 3: { cellWidth: 22, halign: 'center' }, 4: { cellWidth: 17, halign: 'right', fontStyle: 'bold' },
-        5: { cellWidth: 21, cellPadding: { left: 6, right: 1.5, top: aire, bottom: aire } },
-      },
-      didParseCell: data => celdaSem.didParseCell(data, 5),
-      didDrawCell: data => celdaSem.didDrawCell(doc, data, 5, semPmd),
-    })
+function medirInd(doc, ind, IW) {
+  const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 3)
+  return Math.max(12, ln.length * 3.3 + 6.5)
+}
+
+function filaInd(doc, ind, y, h, { IX, IW, AX, TX, TW, CX, mes, col }) {
+  const ln = lineas(doc, ind.indicador || '—', IW, F.SANS, 'bold', T.TABLA).slice(0, 3)
+  fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); ln.forEach((l, k) => doc.text(l, IX, y + 3.6 + k * 3.3))
+  fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`${ind.clave || '—'} · ${ind.area || '—'}`, IX, y + 3.6 + ln.length * 3.3)
+  // Al corte: marca del semáforo, avance y resultado de la meta.
+  if (ind.pct_cumplimiento != null) {
+    fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); const t = pct(ind.pct_cumplimiento)
+    doc.text(t, AX, y + 3.8, { align: 'right' })
+    marcaSem(doc, ind.semaforo, AX - doc.getTextWidth(t) - 2.4, y + 2.8, 2.2)
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(`${numDec(ind.resultado)} de ${numDec(ind.meta_evaluable)}`, AX, y + 7, { align: 'right' })
+  } else {
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB); doc.text(ind.resultado != null ? `Resultado ${numDec(ind.resultado)}` : '—', AX, y + 3.8, { align: 'right' })
   }
-  return doc.lastAutoTable.finalY
+  const p = ind.proy
+  if (p?.tipo === 'proyectable') {
+    trayectoria(doc, TX, y + 1.2, TW, h - 2.4, p, mes, col)
+    const k = semaforoDeCumplimiento(p.cierre)
+    fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); const t = pct(p.cierre)
+    doc.text(t, CX, y + 3.8, { align: 'right' })
+    relleno(doc, colorSem(k)); doc.circle(CX - doc.getTextWidth(t) - 2.2, y + 2.8, 1.05, 'F')
+    fuente(doc, F.SANS, 'normal', T.ROTULO, SUB)
+    doc.text(`${pctCorto(p.cierreBajo)} – ${pctCorto(p.cierreAlto)} · ${rotuloSem(k)}`, CX, y + 7, { align: 'right' })
+    doc.text(`Confianza ${p.confianza} · meta ${numDec(p.anual)}`, CX, y + 10, { align: 'right' })
+  } else {
+    fuente(doc, F.SERIF, 'italic', T.PIE, SUB)
+    const motivo = lineas(doc, MOTIVO[p?.tipo] || MOTIVO.sin_dato, CX - TX, F.SERIF, 'italic', T.PIE)
+    motivo.forEach((l, k) => doc.text(l, TX, y + 4.2 + k * 3.2))
+  }
 }
 
 // ── Eje sin logros capturados ────────────────────────────────────────────────
@@ -1117,14 +1196,14 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = 
   ], col)
   const porArea = new Map()
   indicadores.forEach(i => {
-    const r = porArea.get(i.area) || { n: 0, con: 0, res: 0, meta: 0 }
+    const r = porArea.get(i.area) || { n: 0, con: 0, pcts: [] }
     r.n++
-    if (i.pct_cumplimiento != null) { r.con++; r.res += i.resultado; r.meta += i.meta_evaluable }
+    if (i.pct_cumplimiento != null) { r.con++; r.pcts.push(i.pct_cumplimiento) }
     porArea.set(i.area, r)
   })
   tabla(doc, ctx, seccion, col, {
     startY: y, head: [['Área', 'Indicadores', 'Evaluables', 'Avance promedio']],
-    body: [...porArea.entries()].map(([a, r]) => [a || '—', r.n, r.con, r.meta > 0 ? pct(r.res / r.meta) : '—']),
+    body: [...porArea.entries()].map(([a, r]) => [a || '—', r.n, r.con, pct(promedioAcotado(r.pcts))]),
     columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 30, halign: 'center' }, 2: { cellWidth: 34, halign: 'center' }, 3: { cellWidth: 38, halign: 'right', fontStyle: 'bold' } },
   })
   y = doc.lastAutoTable.finalY + 12
