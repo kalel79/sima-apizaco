@@ -116,7 +116,7 @@ export const DESTACADOS_CON_FOTOS = [
 
 export const PRESENTACION_PARRAFOS = [
   'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento de lo dispuesto por la Ley Municipal del Estado de Tlaxcala (artículo 41, fracción XXI) y el Código Financiero para el Estado de Tlaxcala y sus Municipios (artículo 254), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
-  'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los ejes estratégicos del Plan Municipal de Desarrollo 2024 – 2027, que guían la política pública local:',
+  'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los Ejes Rectores y Ejes Transversales del Plan Municipal de Desarrollo 2024 – 2027, que guían la política pública local:',
 ]
 export const PRESENTACION_EJES = [
   '1. Seguridad Pública, Justicia y Combate a la Corrupción',
@@ -199,8 +199,8 @@ export const AGENDA_CIERRE = 'Las metas completas del ejercicio {anio} constan e
 // Tramos de la ruta. Municipio Solidario y Procuración de Justicia son los
 // «ejes adicionales» de la Presentación del Informe.
 export const AGENDA_TRAMOS = [
-  { rotulo: 'Ejes rectores', ejes: ['E1', 'E2', 'E3', 'E4', 'E5'] },
-  { rotulo: 'Ejes transversales', ejes: ['TA', 'TB'] },
+  { rotulo: 'Ejes Rectores', ejes: ['E1', 'E2', 'E3', 'E4', 'E5'] },
+  { rotulo: 'Ejes Transversales', ejes: ['TA', 'TB'] },
   { rotulo: 'Ejes adicionales', ejes: ['MS', 'AJ'] },
 ]
 export const AGENDA_EJES = {
@@ -263,7 +263,8 @@ export const agendaPendientes = () => [
 ]
 
 // ── Hacienda municipal: ingresos propios ─────────────────────────────────────
-// Hoja «Ingresos sin participaciones» (2 dic 2026). `meses`: periodo del
+// Hoja «Ingresos sin participaciones» de la Tesorería Municipal (2 dic 2026;
+// fuente confirmada por Planeación). `meses`: periodo del
 // Informe (sep 2025 – ago 2026); `periodos`: total de cada año de la hoja
 // (2026 = suma de los doce meses). Montos en pesos con centavos; el PDF los
 // publica en pesos cerrados o en millones.

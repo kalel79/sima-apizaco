@@ -229,7 +229,7 @@ export function datosEje(eje, catalogo) {
   // adicionales de la administración: sin numeral y rotulados por su nombre.
   const pmd = /^(E\d+|T[A-Z])$/.test(cod)
   const n = pmd ? cod.slice(1) : ''
-  const kick = cod.startsWith('E') && pmd ? `Eje ${n}` : pmd ? `Eje transversal ${n}` : 'Eje adicional'
+  const kick = cod.startsWith('E') && pmd ? `Eje ${n}` : pmd ? `Eje Transversal ${n}` : 'Eje adicional'
   const nombre = String(eje.eje || '').replace(/^Transversal [AB]\s*[–-]\s*/, '')
   const sem = [eje.optimo || 0, eje.adecuado || 0, eje.riesgo || 0, eje.critico || 0]
   const total = eje.total_indicadores || 0, sinMeta = eje.sin_meta || 0
@@ -304,6 +304,10 @@ export function paginaLegal(doc, ctx, { corteLargo, nLogros }) {
   return page
 }
 
+// Clave visible de un eje, como en la Presentación: 1 a 5 para los Ejes
+// Rectores, A y B para los Ejes Transversales; los adicionales no llevan.
+const claveVisible = cod => /^E(\d+)$/.exec(cod)?.[1] ?? /^T([A-Z])$/.exec(cod)?.[1] ?? ''
+
 // ── Índice (se llena al final) ───────────────────────────────────────────
 export function indice(doc, ctx, entradas, pagina = 2) {
   doc.setPage(pagina)
@@ -313,7 +317,7 @@ export function indice(doc, ctx, entradas, pagina = 2) {
     const x = ML + (conEje ? 14 : 0)
     if (conEje) {
       relleno(doc, hexARgb(e.color)); doc.rect(ML, y - 3.6, 9, 4.6, 'F')
-      versalitas(doc, e.cod, ML + 4.5, y - 0.4, { color: BLANCO, align: 'center' })
+      versalitas(doc, claveVisible(e.cod), ML + 4.5, y - 0.4, { color: BLANCO, align: 'center' })
     }
     fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     const t = doc.splitTextToSize(e.label, CW - 40 - (conEje ? 14 : 0))[0]
@@ -330,7 +334,7 @@ export function indice(doc, ctx, entradas, pagina = 2) {
   }
   entradas.filter(e => !e.cod && !e.anexo).forEach(e => fila(e, false))
   y += 4
-  versalitas(doc, 'Ejes del Plan Municipal de Desarrollo y ejes adicionales', ML, y, { color: GUINDA })
+  versalitas(doc, 'Ejes Rectores, Ejes Transversales y ejes adicionales', ML, y, { color: GUINDA })
   y += 9
   entradas.filter(e => e.cod).forEach(e => fila(e, true))
   const anexos = entradas.filter(e => e.anexo)
@@ -356,7 +360,7 @@ export function presentacion(doc, ctx, ejes) {
     relleno(doc, col); doc.rect(ML, y - 3.4, 1.4, 4.6, 'F')
     fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     doc.text(l.replace(/^(\d+|Transversal [AB])\.\s*/, ''), ML + 5, y)
-    versalitas(doc, (l.match(/^(\d+|Transversal [AB])/)?.[0] || '').replace(/^(\d+)$/, 'Eje $1').replace('Transversal', 'Eje transversal'), W - ML, y, { color: col, align: 'right' })
+    versalitas(doc, (l.match(/^(\d+|Transversal [AB])/)?.[0] || '').replace(/^(\d+)$/, 'Eje $1').replace('Transversal', 'Eje Transversal'), W - ML, y, { color: col, align: 'right' })
     y += 8.5
   })
   y += 3
@@ -885,7 +889,7 @@ const verdeDe = d => {
   const con = d.sem.reduce((s, v) => s + v, 0)
   return { con, verde: d.sem[0] + d.sem[1], txt: con ? `${Math.round((d.sem[0] + d.sem[1]) / con * 100)}${PCT}` : '—' }
 }
-const NOTA_ANEXO = '«En verde» es la suma de óptimo y adecuado entre los indicadores con resultado. «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. El avance promedio es el resultado acumulado entre la meta acumulada.'
+const NOTA_ANEXO = '«Evaluables» son los indicadores con meta programada y resultado al corte; sobre ellos se calculan «en verde» (óptimo y adecuado) y el avance promedio, que es el resultado acumulado entre la meta acumulada. «Sin meta» son indicadores que no tienen meta programada al corte, aunque reporten resultado: no se califican ni entran en los promedios. «Sin dato» son los que el área no ha reportado. Un programa del Plan tiene avance si al menos uno de sus indicadores es evaluable.'
 
 export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAvance, corteTexto }) {
   let y = nuevaPagina(doc, ctx, 'Anexo estadístico')
@@ -900,7 +904,7 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   const total = tot.reduce((s, v) => s + v, 0), con = tot[0] + tot[1] + tot[2] + tot[3], verde = tot[0] + tot[1]
   y = franjaCifras(doc, y, [
     [num(total), 'Indicadores de desempeño'],
-    [`${con} de ${total}`, 'Con resultado al corte'],
+    [`${con} de ${total}`, 'Evaluables al corte'],
     [con ? `${Math.round(verde / con * 100)}${PCT}` : '—', `En verde (${verde} de ${con})`],
     [`${pmdConAvance} de ${pmdTotal}`, 'Programas del Plan con avance'],
   ])
@@ -917,7 +921,7 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   const xb = ML + 84, wb = 40, x1 = ML + 147, x2 = ML + 162, x3 = W - ML
   versalitas(doc, 'Eje', ML, y)
   versalitas(doc, 'Semáforo', xb, y)
-  versalitas(doc, 'Con resultado', x1, y, { align: 'right' })
+  versalitas(doc, 'Evaluables', x1, y, { align: 'right' })
   versalitas(doc, 'En verde', x2, y, { align: 'right' })
   versalitas(doc, 'Avance', x3, y, { align: 'right' })
   trazo(doc, TINTA); doc.setLineWidth(0.4); doc.line(ML, y + 2, W - ML, y + 2)
@@ -926,7 +930,7 @@ export function resumenEjecutivo(doc, ctx, { ejes, catalogo, pmdTotal, pmdConAva
   ds.forEach(d => {
     const col = hexARgb(d.color), v = verdeDe(d)
     relleno(doc, col); doc.rect(ML, y + 3, 9, 4.6, 'F')
-    versalitas(doc, d.cod, ML + 4.5, y + 6.2, { color: BLANCO, align: 'center' })
+    versalitas(doc, claveVisible(d.cod), ML + 4.5, y + 6.2, { color: BLANCO, align: 'center' })
     const nl = lineas(doc, d.nombre, 70, F.SANS, 'normal', T.TABLA).slice(0, 2)
     fuente(doc, F.SANS, 'normal', T.TABLA, TINTA)
     nl.forEach((l, i) => doc.text(l, ML + 12, y + (nl.length > 1 ? 4.6 : 6.4) + i * 3.6))
@@ -991,7 +995,7 @@ function dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire) {
   const v = verdeDe(d)
   y = franjaCifras(doc, y, [
     [num(d.total), 'Indicadores'],
-    [`${v.con} de ${d.total}`, 'Con resultado al corte'],
+    [`${v.con} de ${d.total}`, 'Evaluables al corte'],
     [v.txt, `En verde (${v.verde} de ${v.con})`],
     [pct(d.pct), 'Avance promedio'],
   ], col)
@@ -1065,14 +1069,17 @@ function dibujaResultadosEje(doc, ctx, d, indicadores, pmdList, aire) {
     if (yy + 30 > PIE) yy = nuevaPagina(doc, ctx, seccion, col) + 4
     fuente(doc, F.SERIF, 'normal', T.SECCION, TINTA)
     doc.text('Programas del Plan Municipal de Desarrollo', ML, yy)
+    // Mismo criterio que los indicadores: sin evaluables, el programa va «Sin
+    // meta» si sus indicadores reportan pero no tienen meta, y «Sin dato» si no.
     const semPmd = pmdList.map(p => {
       const val = p.pct_promedio
-      return val == null ? null : val >= 110 ? 'ÓPTIMO' : val >= 90 ? 'ADECUADO' : val >= 70 ? 'RIESGO' : 'CRÍTICO'
+      if (val == null) return (p.sin_meta || 0) > 0 ? SIN_META : null
+      return val >= 110 ? 'ÓPTIMO' : val >= 90 ? 'ADECUADO' : val >= 70 ? 'RIESGO' : 'CRÍTICO'
     })
     tabla(doc, ctx, seccion, col, {
       startY: yy + 3.5,
-      head: [['#', 'Programa', 'Indicadores', 'Con resultado', 'Avance', 'Semáforo']],
-      body: pmdList.map((p, i) => [i + 1, p.programa_nombre || '—', p.total_indicadores || 0, p.indicadores_con_avance || 0, pctPMD(p.pct_promedio), rotuloSem(semPmd[i])]),
+      head: [['#', 'Programa', 'Indicadores', 'Evaluables', 'Avance', 'Semáforo']],
+      body: pmdList.map((p, i) => [i + 1, p.programa_nombre || '—', p.total_indicadores || 0, p.indicadores_con_avance || 0, pctPMD(p.pct_promedio), p.total_indicadores ? rotuloSem(semPmd[i]) : 'Sin indicadores']),
       styles: estilos,
       columnStyles: {
         0: { cellWidth: 8, halign: 'center', textColor: SUB }, 1: { cellWidth: 'auto' },
@@ -1105,7 +1112,7 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = 
   const v = verdeDe(d)
   versalitas(doc, 'Indicadores del periodo', ML, y, { color: col })
   y = franjaCifras(doc, y + 3, [
-    [num(d.total), 'Indicadores'], [`${v.con} de ${d.total}`, 'Con resultado al corte'],
+    [num(d.total), 'Indicadores'], [`${v.con} de ${d.total}`, 'Evaluables al corte'],
     [v.txt, `En verde (${v.verde} de ${v.con})`], [pct(d.pct), 'Avance promedio'],
   ], col)
   const porArea = new Map()
@@ -1116,7 +1123,7 @@ export function ejeSinLogros(doc, ctx, d, indicadores, metas = {}, remisiones = 
     porArea.set(i.area, r)
   })
   tabla(doc, ctx, seccion, col, {
-    startY: y, head: [['Área', 'Indicadores', 'Con resultado', 'Avance promedio']],
+    startY: y, head: [['Área', 'Indicadores', 'Evaluables', 'Avance promedio']],
     body: [...porArea.entries()].map(([a, r]) => [a || '—', r.n, r.con, r.meta > 0 ? pct(r.res / r.meta) : '—']),
     columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 30, halign: 'center' }, 2: { cellWidth: 34, halign: 'center' }, 3: { cellWidth: 38, halign: 'right', fontStyle: 'bold' } },
   })
@@ -2235,8 +2242,8 @@ export function logrosDelAnio(acciones, ordenEje = {}) {
   return principal ? [principal, ...sel.filter(a => a !== principal)].slice(0, MAX_LOGROS_INFORME) : []
 }
 
-// Nombre breve de cada eje para el rótulo de la tarjeta (el nombre completo
-// del catálogo no cabe). Si falta el código, el rótulo lleva solo «Eje N».
+// Nombre breve de cada eje. Solo lo usan los diseños alternos de la agenda
+// (v1 y v2, AGENDA_DISENO); el Informe publica siempre el nombre oficial.
 const EJE_CORTO = {
   E1: 'Seguridad y justicia', E2: 'Bienestar', E3: 'Infraestructura y servicios', E4: 'Desarrollo económico',
   E5: 'Gobernanza y transparencia', TA: 'Medio ambiente', TB: 'Igualdad sustantiva', MS: 'Municipio solidario', AJ: 'Procuración de justicia',
@@ -2366,12 +2373,13 @@ export async function diezLogros(doc, ctx, logros, ejesDatos) {
     // Ícono y rótulo del eje (número y nombre breve).
     const conIcono = v.icono && await dibujarIcono(doc, v.icono, x + pad - 0.4, yy + SUP, IC, '#7B1F2C')
     if (e) {
-      const corto = EJE_CORTO[e.cod]
+      // Rótulo del eje: «Eje 3», «Eje Transversal A» o, en los adicionales,
+      // su nombre oficial (nunca una abreviatura).
       const pmd = e.kick !== 'Eje adicional'
       const maxChip = tw2 - (conIcono ? IC + 2.5 : 0)
       fuente(doc, F.SANS, 'bold', T.ROTULO)
-      let chip = pmd && corto ? `${e.kick} · ${corto}` : corto || e.corto
-      if (doc.getTextWidth(chip) + 3.6 > maxChip) chip = pmd ? e.kick : chip
+      let chip = pmd ? e.kick : e.nombre
+      if (doc.getTextWidth(chip) + 3.6 > maxChip) chip = e.kick
       const wc = doc.getTextWidth(chip) + 3.6
       relleno(doc, hexARgb(matiz(hex, 0.86))); doc.roundedRect(x + cw - pad - wc, yy + SUP + 0.3, wc, 4.4, 1.1, 1.1, 'F')
       fuente(doc, F.SANS, 'bold', T.ROTULO, col); doc.text(chip, x + cw - pad - wc + 1.8, yy + SUP + 3.5)
@@ -2641,7 +2649,7 @@ async function agendaRuta(doc, ctx, ejesDatos, metas) {
   const xR = ML + 2.2, x0 = ML + 8
   const Z = { id: [x0, 22], me: [x0 + 25, 33], co: [x0 + 61, 78], cm: [x0 + 142, W - ML - x0 - 142] }
   const lhT = altoLinea(A_T.txt, 1.3), lhV = 2.95, wNum = 8.2
-  const KICK = d => d.kick === 'Eje adicional' ? '' : d.kick.replace('Eje transversal', 'Eje')
+  const KICK = d => d.kick === 'Eje adicional' ? '' : d.kick.replace('Eje Transversal', 'Eje')
   const filas = A.items.map(it => {
     const nom = encaja(`nombre del eje ${it.d.cod}`, EJE_CORTO[it.d.cod] || it.d.nombre, Z.id[1], 2, F.SANS, 'normal', A_T.ver)
     const uni = it.ms[0] ? encaja(`unidad de la meta de ${it.d.cod}`, it.ms[0][2] || it.ms[0][1], Z.me[1], 2, F.SANS, 'bold', A_T.txt) : []
@@ -2744,9 +2752,9 @@ async function agendaTablero(doc, ctx, ejesDatos, metas) {
     [String(A.items.length), 'ejes de gobierno con meta'],
     [cifraAgenda(A.areas), 'áreas municipales responsables'],
   ]
-  const hClave = 10
+  const hClave = 8.6
   const yCont = yB + 28
-  const hB = Math.max(yCont + (ent.length - 1) * lhE + 2, yCont - 5 + clave.length * hClave) - yB + 5
+  const hB = Math.max(yCont + (ent.length - 1) * lhE + 2, yCont - 5 + clave.length * hClave) - yB + 4
   relleno(doc, GUINDA); doc.rect(0, yB, W, hB, 'F')
   versalitas(doc, `La agenda del tercer año · MIR ${AGENDA_ANIO}`, ML, yB + 9, { color: DORADO_CLARO })
   const tit = encaja('título', `Metas programadas para ${AGENDA_ANIO}`, CW, 1, F.SERIF, 'normal', T.PAGINA)
@@ -2759,19 +2767,20 @@ async function agendaTablero(doc, ctx, ejesDatos, metas) {
   relleno(doc, DORADO); doc.rect(xC - GUT / 2, yCont - 5, 0.5, clave.length * hClave - 2, 'F')
   clave.forEach(([v, l], i) => {
     const yk = yCont - 5 + i * hClave
-    fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, BLANCO); doc.text(v, xC + 1, yk + 5.6)
+    fuente(doc, F.LIGHT, 'normal', D.CIFRA_MENOR, BLANCO); doc.text(v, xC + 1, yk + 5.2)
     const xl = xC + 1 + doc.getTextWidth(v) + 2.5
     const ls = lineasVersalitas(doc, l, W - ML - xl).slice(0, 2)
-    ls.forEach((t, k) => versalitas(doc, t, xl, yk + (ls.length > 1 ? 3 : 4.6) + k * 2.9, { color: DORADO_CLARO }))
+    ls.forEach((t, k) => versalitas(doc, t, xl, yk + (ls.length > 1 ? 2.6 : 4.2) + k * 2.7, { color: DORADO_CLARO }))
   })
-  let y = yB + hB + 5
+  let y = yB + hB + 4
 
   // ── Tarjetas ───────────────────────────────────────────────────────────────
-  const PAD = 3, wI = W2 - PAD * 2, lhT = altoLinea(T.TABLA, 1.3), lhR = 2.9
+  const SEP_FILA = 4
+  const PAD = 2.8, wI = W2 - PAD * 2, lhT = altoLinea(T.TABLA, 1.3), lhR = 2.9
   const RAMO = d => d.kick
   const tarjetas = A.items.map(it => {
     const m0 = it.ms[0]
-    const nom = encaja(`nombre del eje ${it.d.cod}`, EJE_CORTO[it.d.cod] || it.d.nombre, wI - 6, 1, F.SANS, 'bold', T.TABLA)
+    const nom = encaja(`nombre del eje ${it.d.cod}`, it.d.nombre, wI - 6.6, 2, F.SANS, 'bold', T.TABLA)
     // La unidad va junto a la cifra si cabe; si no, debajo.
     let uni = [], enLinea = false
     if (m0) {
@@ -2789,21 +2798,27 @@ async function agendaTablero(doc, ctx, ejesDatos, metas) {
       const v = cifraAgenda(metas[m[0]]), wv = doc.getTextWidth(v) + 1.4
       return { v, wv, ls: encaja(`meta complementaria de ${it.d.cod}`, m[2] || m[1], wI - wv, 2, F.SANS, 'normal', T.PIE) }
     })
-    const hCab = 7.2
+    const hCab = 7.2 + (nom.length - 1) * lhT
     const hCifra = m0 ? (enLinea ? 9.5 : 9.5 + uni.length * lhT) : 0
     const hCo = co.length * lhT
     const hOtras = otras.length ? 2.6 + otras.reduce((t, o) => t + o.ls.length * lhR + 0.5, 0) : 0
-    return { it, m0, nom, uni, enLinea, co, otras, hCab, hCifra, hCo, hOtras, alto: 1.2 + PAD + hCab + 1.5 + hCifra + 1.5 + hCo + hOtras + PAD }
+    return { it, m0, nom, uni, enLinea, co, otras, hCab, hCifra, hCo, hOtras, alto: 1.2 + PAD + hCab + 1 + hCifra + 1.5 + hCo + hOtras + PAD }
   })
   const filas = []
   for (let i = 0; i < tarjetas.length; i += 3) filas.push(tarjetas.slice(i, i + 3))
+  // En una fila, la cabecera mide lo mismo en las tres tarjetas (nombres de
+  // uno o dos renglones): las cifras grandes quedan a la misma altura.
+  for (const f of filas) {
+    const m = Math.max(...f.map(t => t.hCab))
+    f.forEach(t => { t.alto += m - t.hCab; t.hCab = m })
+  }
   // Cierre: compromiso de evaluación y nota.
   const lhC = altoLinea(T.LOGRO, 1.3)
   const pr = encaja('compromiso principal', A.principal, CW, 2, F.SERIF, 'italic', T.LOGRO)
   const nota = AGENDA_CIERRE.replace('{anio}', AGENDA_ANIO)
   const hCierre = 4 + pr.length * lhC + 4
   const altos = filas.map(f => Math.max(...f.map(t => t.alto)))
-  const libre = PIE - y - hCierre - GUT - altos.reduce((t, h) => t + h, 0) - GUT * (filas.length - 1)
+  const libre = PIE - y - hCierre - GUT - altos.reduce((t, h) => t + h, 0) - SEP_FILA * (filas.length - 1)
   if (libre < -0.05) throw new Error(`La agenda del tercer año no cabe en una página: sobran ${(-libre).toFixed(1)} mm. Hay que acortar textos o quitar una meta.`)
   const extra = Math.min(12, libre / filas.length)
   for (const [k, fila] of filas.entries()) {
@@ -2818,8 +2833,8 @@ async function agendaTablero(doc, ctx, ejesDatos, metas) {
       const conIcono = it.ag.icono && await dibujarIcono(doc, it.ag.icono, x + PAD - 0.3, yy + 0.4, 5, hex)
       const xt = x + PAD + (conIcono ? 6.6 : 0)
       versalitas(doc, RAMO(it.d), xt, yy + 2.3, { color: tinta })
-      fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); doc.text(t.nom[0], xt, yy + 6.2)
-      yy += t.hCab + 1.5
+      fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); t.nom.forEach((l, i) => doc.text(l, xt, yy + 6.2 + i * lhT))
+      yy += t.hCab + 1
       // Meta principal: cifra grande y su unidad (al lado o debajo).
       if (t.m0) {
         fuente(doc, F.LIGHT, 'normal', D.CIFRA, tinta)
@@ -2848,9 +2863,9 @@ async function agendaTablero(doc, ctx, ejesDatos, metas) {
         })
       }
     }
-    y += h + GUT
+    y += h + SEP_FILA
   }
-  y -= GUT
+  y -= SEP_FILA
 
   // ── Cierre ─────────────────────────────────────────────────────────────────
   y = PIE - hCierre
