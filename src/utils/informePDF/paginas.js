@@ -264,10 +264,8 @@ export async function portadaPrincipal(doc, ctx) {
 
   trazo(doc, DORADO); doc.setLineWidth(0.2); doc.line(26, 241, W - 26, 241)
   const lh = 17
+  // Sin nombre del Presidente en la portada (decisión del 8 dic 2026).
   doc.addImage(ctx.imgs.logoBlanco.data, 'PNG', 26, 246, lh * RATIO.logo, lh, 'logoBlanco', 'FAST')
-  fuente(doc, F.SERIF, 'normal', T.SECCION, BLANCO)
-  doc.text('Javier Rivera Bonilla', W - 26, 254, { align: 'right' })
-  versalitas(doc, 'Presidente Municipal', W - 26, 259.5, { color: DORADO_CLARO, align: 'right' })
 }
 
 // ── Página legal (después de la portada) ─────────────────────────────────────
