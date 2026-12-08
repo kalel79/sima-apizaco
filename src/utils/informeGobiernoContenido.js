@@ -220,6 +220,10 @@ export const RETOS_EJE = {
 // 8 dic 2026). Si la meta 2027 es menor, la diferencia lleva una nota del
 // usuario (unidad distinta, periodo, alcance); sin ella, la versión final no
 // se genera. Clave MIR 2027 → texto de la nota.
+// Criterio general del usuario (8 dic 2026): en todos los casos la meta 2027
+// es menor porque se refiere al cierre de la administración, cuyo periodo
+// concluye el 31 de agosto de 2027. Una nota por clave lo sustituye.
+export const AGENDA_NOTA_CIERRE = 'Meta al cierre de la administración, 31 de agosto de 2027.'
 export const AGENDA_NOTAS = {}
 
 // ── Fase 3: coherencia editorial (aprobada el 8 dic) ─────────────────────────

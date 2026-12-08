@@ -14,7 +14,7 @@ import { T, D, MINIMO, escalones, espaciado } from './tipografia.js'
 import {
   CABILDO, GABINETE, PRESENTACION_PARRAFOS, PRESENTACION_EJES, MENSAJE_PRESIDENTE, NOTA_METODOLOGICA, GLOSARIO,
   PRESENTACION_ADICIONALES_TEXTO, PRESENTACION_ADICIONALES, MENSAJE_LEMA, LEGAL, FUENTES_LOGRO, DESTACADOS_CON_FOTOS,
-  INGRESOS_PROPIOS, AREA_PUBLICADA, OBJETIVO_EJE, RETOS_TITULO, AGENDA_NOTAS, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
+  INGRESOS_PROPIOS, AREA_PUBLICADA, OBJETIVO_EJE, RETOS_TITULO, AGENDA_NOTAS, AGENDA_NOTA_CIERRE, HACIENDA, PENDIENTE_TESORERIA, RESUMEN_INVERSION, CABILDO_PRESENTACION, ANEXO_PRESENTACION, LOGRO_ESTELAR, AGENDA_ANIO, AGENDA_DISENO, AGENDA_ENTRADILLA, AGENDA_PRINCIPAL, AGENDA_CIERRE, AGENDA_TRAMOS, AGENDA_EJES,
 } from '../informeGobiernoContenido.js'
 
 export const W = 215.9, H = 279.4, ML = 18, CW = W - ML * 2
@@ -2941,14 +2941,15 @@ function agendaContraResultado(doc, ctx, ejesDatos, metas, ref) {
   const { items } = datosAgenda(ejesDatos, metas)
   const filas = items.flatMap(it => it.ms.map(([clave, rotulo]) => ({ it, clave, rotulo })))
   const menor = f => ref[f.clave] != null && metas[f.clave] < ref[f.clave]
-  const sinNota = filas.filter(f => menor(f) && !String(AGENDA_NOTAS[f.clave] || '').trim())
+  const nota = f => String(AGENDA_NOTAS[f.clave] || AGENDA_NOTA_CIERRE || '').trim()
+  const sinNota = filas.filter(f => menor(f) && !nota(f))
   if (!OPC.borrador && sinNota.length) throw new Error(`La agenda del tercer año: faltan ${sinNota.length} nota(s) donde la meta ${AGENDA_ANIO} es menor que el resultado 2026 (${sinNota.map(f => f.clave).join(', ')}).`)
   let y = nuevaPagina(doc, ctx, SECCION)
   const page = doc.getNumberOfPages()
   y = apertura(doc, y + 4, `La agenda del tercer año · MIR ${AGENDA_ANIO}`, `Metas ${AGENDA_ANIO} y resultados 2026`) - 2
   const cuerpo = filas.map(f => [EJE_CORTO[f.it.d.cod] || f.it.d.corto, f.rotulo.replace(/^./, c => c.toUpperCase()), cifraAgenda(metas[f.clave]),
     ref[f.clave] != null ? cifraAgenda(ref[f.clave]) : '—',
-    menor(f) ? (String(AGENDA_NOTAS[f.clave] || '').trim() || '[nota pendiente]') : ''])
+    menor(f) ? (nota(f) || '[nota pendiente]') : ''])
   tabla(doc, ctx, SECCION, GUINDA, {
     startY: y, head: [['Eje', 'Meta', `Meta ${AGENDA_ANIO}`, 'Resultado 2026 al 31 de agosto', 'Nota']], body: cuerpo,
     styles: { fontSize: T.PIE, cellPadding: { top: 1.1, bottom: 1.1, left: 2, right: 2 } },
