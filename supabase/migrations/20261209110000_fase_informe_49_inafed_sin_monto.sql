@@ -16,11 +16,11 @@ WHERE informe_id = 1 AND id = 42;
 
 -- ── Cambio ─────────────────────────────────────────────────────────────────
 UPDATE informe_acciones
-SET monto = NULL
+SET monto = 0  -- la columna no admite NULL; con 0 el PDF no muestra «Inversión»
 WHERE informe_id = 1 AND id = 42;
 
 -- ── Después ────────────────────────────────────────────────────────────────
--- Esperado: monto = NULL, monto_no_capturado = false.
+-- Esperado: monto = 0, monto_no_capturado = false.
 SELECT id, left(accion, 80) AS accion, monto, monto_no_capturado
 FROM informe_acciones
 WHERE informe_id = 1 AND id = 42;
