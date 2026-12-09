@@ -2978,7 +2978,9 @@ function datosAgenda(ejesDatos, metas) {
 // `ref`: resultado 2026 al corte por clave, que se publica junto a cada meta.
 export async function agendaTercerAnio(doc, ctx, ejesDatos, metas = {}, ref = {}) {
   if (AGENDA_DISENO === 'v1') return agendaTarjetas(doc, ctx, ejesDatos, metas)
-  return AGENDA_DISENO === 'v2' ? agendaRuta(doc, ctx, ejesDatos, metas) : agendaTablero(doc, ctx, ejesDatos, metas).then(page => { agendaContraResultado(doc, ctx, ejesDatos, metas, ref); return page })
+  // La página «Metas 2027 y resultados 2026» (agendaContraResultado) se retiró
+  // del Informe por decisión del 8 dic 2026.
+  return AGENDA_DISENO === 'v2' ? agendaRuta(doc, ctx, ejesDatos, metas) : agendaTablero(doc, ctx, ejesDatos, metas)
 }
 
 // Página que sigue al tablero: cada meta del año siguiente junto al resultado
