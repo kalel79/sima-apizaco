@@ -66,6 +66,13 @@ export async function generarInformeGobierno({
   // el borrador salen al final de su eje, bajo «Sin clasificar».
   const idsBloque = new Set(bloques.filter(b => b.activo !== false).map(b => b.id))
   const sinBloque = acciones.filter(a => !idsBloque.has(a.bloque_id))
+  // Ninguna foto puede faltar en la versión final: si alguna no bajó (red),
+  // se detiene en lugar de publicar páginas incompletas (decisión del 8 dic 2026).
+  const fotosOmitidas = fotosPorAccion?.omitidas || []
+  if (!borrador && fotosOmitidas.length) {
+    const ids = [...new Set(fotosOmitidas.map(f => f.accion_id))]
+    throw new Error(`No se pudieron descargar ${fotosOmitidas.length} fotografía(s) (acciones ${ids.slice(0, 10).map(i => `#${i}`).join(', ')}${ids.length > 10 ? '…' : ''}). Revisa la conexión y vuelve a generar la versión final.`)
+  }
   if (!borrador && sinBloque.length) {
     throw new Error(`Hay ${sinBloque.length} logro(s) sin bloque narrativo (${sinBloque.slice(0, 8).map(a => `#${a.id}`).join(', ')}${sinBloque.length > 8 ? '…' : ''}). Asígnalos antes de generar la versión final.`)
   }

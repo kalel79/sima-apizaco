@@ -232,6 +232,7 @@ const DESCARGAS_A_LA_VEZ = 6
 // Una foto que no termina de bajar en este tiempo se omite: antes, una
 // conexión colgada dejaba el botón en «Generando…» para siempre.
 const LIMITE_FOTO_MS = 30000
+const INTENTOS_FOTO = 3
 // `alAvance(n, total)`: avisa cuántas fotos van (bajadas u omitidas).
 export async function descargarFotosAcciones(accionIds, { alAvance } = {}) {
   const fotos = await getFotosAcciones(accionIds)
@@ -240,28 +241,42 @@ export async function descargarFotosAcciones(accionIds, { alAvance } = {}) {
   const porAccion = new Map()
   let siguiente = 0, listas = 0
   alAvance?.(0, fotos.length)
-  async function trabajador() {
-    while (siguiente < fotos.length) {
-      const f = fotos[siguiente++]
+  // Una foto que falla se reintenta (hasta INTENTOS_FOTO veces) antes de
+  // omitirse; las omitidas quedan en `porAccion.omitidas` y la versión final
+  // no se genera con ellas (decisión del 8 dic 2026).
+  const omitidas = []
+  async function bajar(f) {
+    for (let intento = 1; intento <= INTENTOS_FOTO; intento++) {
       const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), LIMITE_FOTO_MS)
       try {
-        if (!urls[f.storage_path]) continue
+        if (!urls[f.storage_path]) return false
         const resp = await fetch(urls[f.storage_path], { signal: corte.signal })
-        if (!resp.ok) continue
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
         const blob = await resp.blob()
         const bmp = await imagenDe(blob)
         // El PDF ancla el recorte de la foto según su punto focal.
         bmp.foco = f.punto_focal || null
         if (!porAccion.has(f.accion_id)) porAccion.set(f.accion_id, [])
         porAccion.get(f.accion_id).push({ orden: f.orden, zona: f.cabildo_zona || null, bmp, huella: await huellaDe(blob) })
-      } catch (_) { /* foto omitida (ilegible o sin respuesta a tiempo) */ } finally {
+        return true
+      } catch (_) {
+        if (intento < INTENTOS_FOTO) await new Promise(r => setTimeout(r, 800 * intento))
+      } finally {
         clearTimeout(reloj)
-        alAvance?.(++listas, fotos.length)
       }
+    }
+    return false
+  }
+  async function trabajador() {
+    while (siguiente < fotos.length) {
+      const f = fotos[siguiente++]
+      if (!(await bajar(f))) omitidas.push({ accion_id: f.accion_id, orden: f.orden, storage_path: f.storage_path })
+      alAvance?.(++listas, fotos.length)
     }
   }
   await Promise.all(Array.from({ length: Math.min(DESCARGAS_A_LA_VEZ, fotos.length) }, trabajador))
   porAccion.forEach(l => l.sort((a, b) => a.orden - b.orden))
+  porAccion.omitidas = omitidas
   return porAccion
 }
 
