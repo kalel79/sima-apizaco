@@ -1648,6 +1648,7 @@ function pieFoto(doc, lineasPie, x, y) {
 // el más compacto; con objetivo, el que lo alcanza (en orden de preferencia:
 // A o C, luego B, y D al final; con dos fotos, A solo si nada más alcanza).
 const ANCHO_INFOGRAFIA = W4
+const ESCALA_INFO_MIN = 0.85
 const altoPie = t => t.length ? 2 + t.length * LH_PIE : 0
 
 // Texto de un logro en una columna de ancho `tw`: título, datos (área · fecha ·
@@ -1765,61 +1766,69 @@ function planBloque(doc, a, fotos, objetivo = 0) {
   const formas = []
 
   if (dg) {
-    // C: título a 6, tarjeta a 4 y, al costado (2 col.), los datos y debajo
-    // la primera foto hasta la base de la tarjeta. Sin foto, el texto empieza
-    // en esa columna y sigue debajo en dos columnas.
-    const tit = columnaTexto(doc, a, CW, { meta: false, cuerpo: false, cifras: false })
-    const dh = ANCHO_INFOGRAFIA / DIAGRAMA_RATIO
-    const lado = medirLado(doc, a, W2)
-    const libreLado = dh - lado.alto - BASE
-    let fotoLado = null
-    if (n) {
-      const pl = pie(W2), [lo, hi] = altosMarco([bmps[0]], W2, BAJA), h = Math.min(hi, libreLado - altoPie(pl))
-      if (h >= lo) fotoLado = { h, pie: pl }
-    }
-    const lhD = altoLinea(T.CUERPO, 1.42)
-    let textoLado = null, resto = a.descripcion
-    if (!n) {
-      const ls = lineas(doc, a.descripcion, W2, F.SANS, 'normal', T.CUERPO), k = Math.floor(libreLado / lhD)
-      if (k >= 4) {
-        textoLado = ls.slice(0, k)
-        resto = ls.slice(k).join(' ')
+    // Con autorización del 8 dic 2026, la tarjeta puede reducirse hasta 15 %
+    // (la columna lateral se ensancha) cuando así cabe el logro siguiente. La
+    // forma reducida solo se usa si la de tamaño completo no llena la página.
+    for (const esc of [1, ESCALA_INFO_MIN]) {
+      const n0 = formas.length
+      // C: título a 6, tarjeta a 4 y, al costado (2 col.), los datos y debajo
+      // la primera foto hasta la base de la tarjeta. Sin foto, el texto empieza
+      // en esa columna y sigue debajo en dos columnas.
+      const tit = columnaTexto(doc, a, CW, { meta: false, cuerpo: false, cifras: false })
+      const ac = ANCHO_INFOGRAFIA * esc, wl = CW - ac - GUT, xl = ML + ac + GUT
+      const dh = ac / DIAGRAMA_RATIO
+      const lado = medirLado(doc, a, wl)
+      const libreLado = dh - lado.alto - BASE
+      let fotoLado = null
+      if (n) {
+        const pl = pie(wl), [lo, hi] = altosMarco([bmps[0]], wl, BAJA), h = Math.min(hi, libreLado - altoPie(pl))
+        if (h >= lo) fotoLado = { h, pie: pl }
       }
-    }
-    const altoLado = lado.alto + (fotoLado ? BASE + fotoLado.h + altoPie(fotoLado.pie) : textoLado ? BASE + textoLado.length * lhD : 0)
-    const fila = Math.max(dh, altoLado)
-    const base = tit.alto + 1 + fila + BASE
-    const comun = { con: 'C', tit, dh, lado, fotoLado, textoLado, lhD, fila }
-    const quedan = fotoLado ? bmps.slice(1) : bmps
-    if (quedan.length) {
-      const c = columnaTexto(doc, a, W3, { titulo: false, meta: false, cifras: false })
-      const f = filaA(c, rangoPila(quedan, W3, BAJA), fotoLado ? [] : pie(W3))
-      formas.push({ tipo: 'C', pref: f.desbalance ? 4 : quedan.length === 2 ? 1 : 0, min: base + f.min, max: base + f.max, plan: obj => { const r = f.en(obj - base); return { ...comun, fA: r, alto: base + r.alto } } })
-      if (quedan.length === 2) {
-        const dos = medirDos(doc, a, false), pieF = pie(CW)
-        const [lo, hi] = altosMarco(quedan, W3, BAJA), b2 = base + (dos.ls.length ? dos.alto + BASE : 0), ap = altoPie(pieF)
-        formas.push({ tipo: 'C2', pref: 0, min: b2 + lo + ap, max: b2 + hi + ap, plan: obj => { const h = acotar(obj - b2 - ap, lo, hi); return { ...comun, dos, franja: h, pieF, alto: b2 + h + ap } } })
+      const lhD = altoLinea(T.CUERPO, 1.42)
+      let textoLado = null, resto = a.descripcion
+      if (!n) {
+        const ls = lineas(doc, a.descripcion, wl, F.SANS, 'normal', T.CUERPO), k = Math.floor(libreLado / lhD)
+        if (k >= 4) {
+          textoLado = ls.slice(0, k)
+          resto = ls.slice(k).join(' ')
+        }
       }
-      if (quedan.length === 1) {
-        // C3: texto en dos columnas y la foto a 6 columnas (de 16:9 a 3:2).
-        // Solo cuando la página tiene espacio que las otras formas no llenan.
-        const [hLo, hHi] = altosMarco(quedan, CW, { rMax: R16, rMin: 1.5, hMax: 125 })
-        const dos = medirDos(doc, a, false), pieH = pie(CW), ap = altoPie(pieH)
-        const b3 = base + (dos.ls.length ? dos.alto + BASE : 0)
-        if (hHi > hLo + 1) formas.push({ tipo: 'C3', pref: 2, min: b3 + hLo + ap, max: b3 + hHi + ap, plan: obj => { const h = acotar(obj - b3 - ap, hLo, hHi); return { ...comun, dos, heroe: h, pieH, alto: b3 + h + ap } } })
+      const altoLado = lado.alto + (fotoLado ? BASE + fotoLado.h + altoPie(fotoLado.pie) : textoLado ? BASE + textoLado.length * lhD : 0)
+      const fila = Math.max(dh, altoLado)
+      const base = tit.alto + 1 + fila + BASE
+      const comun = { con: 'C', tit, ac, xl, wl, dh, lado, fotoLado, textoLado, lhD, fila }
+      const quedan = fotoLado ? bmps.slice(1) : bmps
+      if (quedan.length) {
+        const c = columnaTexto(doc, a, W3, { titulo: false, meta: false, cifras: false })
+        const f = filaA(c, rangoPila(quedan, W3, BAJA), fotoLado ? [] : pie(W3))
+        formas.push({ tipo: 'C', pref: f.desbalance ? 4 : quedan.length === 2 ? 1 : 0, min: base + f.min, max: base + f.max, plan: obj => { const r = f.en(obj - base); return { ...comun, fA: r, alto: base + r.alto } } })
+        if (quedan.length === 2) {
+          const dos = medirDos(doc, a, false), pieF = pie(CW)
+          const [lo, hi] = altosMarco(quedan, W3, BAJA), b2 = base + (dos.ls.length ? dos.alto + BASE : 0), ap = altoPie(pieF)
+          formas.push({ tipo: 'C2', pref: 0, min: b2 + lo + ap, max: b2 + hi + ap, plan: obj => { const h = acotar(obj - b2 - ap, lo, hi); return { ...comun, dos, franja: h, pieF, alto: b2 + h + ap } } })
+        }
+        if (quedan.length === 1) {
+          // C3: texto en dos columnas y la foto a 6 columnas (de 16:9 a 3:2).
+          // Solo cuando la página tiene espacio que las otras formas no llenan.
+          const [hLo, hHi] = altosMarco(quedan, CW, { rMax: R16, rMin: 1.5, hMax: 125 })
+          const dos = medirDos(doc, a, false), pieH = pie(CW), ap = altoPie(pieH)
+          const b3 = base + (dos.ls.length ? dos.alto + BASE : 0)
+          if (hHi > hLo + 1) formas.push({ tipo: 'C3', pref: 2, min: b3 + hLo + ap, max: b3 + hHi + ap, plan: obj => { const h = acotar(obj - b3 - ap, hLo, hHi); return { ...comun, dos, heroe: h, pieH, alto: b3 + h + ap } } })
+        }
+      } else {
+        const dos = medirDos(doc, a, false, resto), alto = base - (dos.ls.length ? 0 : BASE) + dos.alto
+        formas.push({ tipo: 'C', pref: 0, min: alto, max: alto, plan: () => ({ ...comun, dos, alto }) })
+        if (fotoLado) {
+          // C3 con la única foto: en vez de ir junto a la tarjeta, baja a 6
+          // columnas bajo el texto, para llenar una página que quedaría con hueco.
+          const [hLo, hHi] = altosMarco(bmps, CW, { rMax: R16, rMin: 1.5, hMax: 125 })
+          const filaS = Math.max(dh, lado.alto), baseS = tit.alto + 1 + filaS + BASE
+          const dosS = medirDos(doc, a, false), pieH = pie(CW), ap = altoPie(pieH)
+          const b3 = baseS + (dosS.ls.length ? dosS.alto + BASE : 0)
+          if (hHi > hLo + 1) formas.push({ tipo: 'C3', pref: 2, min: b3 + hLo + ap, max: b3 + hHi + ap, plan: obj => { const h = acotar(obj - b3 - ap, hLo, hHi); return { ...comun, fotoLado: null, fila: filaS, dos: dosS, heroe: h, pieH, alto: b3 + h + ap } } })
+        }
       }
-    } else {
-      const dos = medirDos(doc, a, false, resto), alto = base - (dos.ls.length ? 0 : BASE) + dos.alto
-      formas.push({ tipo: 'C', pref: 0, min: alto, max: alto, plan: () => ({ ...comun, dos, alto }) })
-      if (fotoLado) {
-        // C3 con la única foto: en vez de ir junto a la tarjeta, baja a 6
-        // columnas bajo el texto, para llenar una página que quedaría con hueco.
-        const [hLo, hHi] = altosMarco(bmps, CW, { rMax: R16, rMin: 1.5, hMax: 125 })
-        const filaS = Math.max(dh, lado.alto), baseS = tit.alto + 1 + filaS + BASE
-        const dosS = medirDos(doc, a, false), pieH = pie(CW), ap = altoPie(pieH)
-        const b3 = baseS + (dosS.ls.length ? dosS.alto + BASE : 0)
-        if (hHi > hLo + 1) formas.push({ tipo: 'C3', pref: 2, min: b3 + hLo + ap, max: b3 + hHi + ap, plan: obj => { const h = acotar(obj - b3 - ap, hLo, hHi); return { ...comun, fotoLado: null, fila: filaS, dos: dosS, heroe: h, pieH, alto: b3 + h + ap } } })
-      }
+      if (esc < 1) formas.slice(n0).forEach(fm => { fm.pref = fm.pref >= 4 ? fm.pref + 1 : Math.min(3.9, 3 + fm.pref * 0.3) })
     }
   } else if (n) {
     // A: foto y texto, medio y medio; las fotos no rebasan al texto.
@@ -1903,18 +1912,18 @@ async function dibujarBloque(doc, ctx, a, fotos, m, y, lado, col, seccion) {
     else fila(m.fA, yy, fotos.slice(1), false)
   } else {
     let yy = dibujarColumna(doc, ctx, a, m.tit, ML, y, col) + 1
-    await dibujarDiagrama(doc, diagramaDe(a), ML, yy, ANCHO_INFOGRAFIA, m.dh, aHex(col))
-    registrar(doc, ctx, a, 'tarjeta', ML, yy, ANCHO_INFOGRAFIA, m.dh)
-    const xl = colX(4)
+    await dibujarDiagrama(doc, diagramaDe(a), ML, yy, m.ac, m.dh, aHex(col))
+    registrar(doc, ctx, a, 'tarjeta', ML, yy, m.ac, m.dh)
+    const xl = m.xl
     dibujarLado(doc, ctx, a, m.lado, xl, yy, col)
     let yl = yy + m.lado.alto + BASE
     if (m.fotoLado) {
-      ponerFoto(doc, ctx, a, fotos[0], xl, yl, W2, m.fotoLado.h)
+      ponerFoto(doc, ctx, a, fotos[0], xl, yl, m.wl, m.fotoLado.h)
       if (m.fotoLado.pie.length) pieFoto(doc, m.fotoLado.pie, xl, yl + m.fotoLado.h + 4.2)
     } else if (m.textoLado) {
       fuente(doc, F.SANS, 'normal', T.CUERPO, [58, 46, 48]); nuevoCampo()
       m.textoLado.forEach((l, i) => texto(doc, l, xl, yl + m.lhD * (0.8 + i)))
-      registrar(doc, ctx, a, 'texto', xl, yl, W2, m.textoLado.length * m.lhD)
+      registrar(doc, ctx, a, 'texto', xl, yl, m.wl, m.textoLado.length * m.lhD)
     }
     yy += m.fila + BASE
     const quedan = m.fotoLado ? fotos.slice(1) : fotos
