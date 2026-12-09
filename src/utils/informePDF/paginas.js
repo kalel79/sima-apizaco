@@ -1230,7 +1230,9 @@ export function resultadosEje(doc, ctx, d, indicadores, programas = [], mes = 8,
     y += 7
   })
   // Leyenda de la trayectoria, al pie del eje.
-  if (y + 8 > PIE) y = nueva() + 2
+  // Basta con que quepa su renglón; si no, se acorta el espacio tras la tabla.
+  if (y > PIE) y -= 4
+  if (y > PIE) y = nueva() + 2
   fuente(doc, F.SANS, 'normal', T.ROTULO, SUB)
   trazo(doc, col); doc.setLineWidth(0.5); doc.line(ML, y - 1, ML + 5, y - 1); doc.text('Resultado acumulado', ML + 6.5, y)
   doc.setLineDashPattern([0.8, 0.6], 0); doc.line(ML + 36, y - 1, ML + 41, y - 1); doc.setLineDashPattern([], 0); doc.text('Proyección', ML + 42.5, y)
@@ -1760,7 +1762,7 @@ function filaA(c, pila, pie) {
 // 3:2, para que quepan dos o tres logros por página.
 const R16 = 16 / 9, BAJA = { rMax: R16 }
 
-function planBloque(doc, a, fotos, objetivo = 0) {
+function planBloque(doc, a, fotos, objetivo = 0, { apretado = false } = {}) {
   const dg = diagramaDe(a), bmps = fotos.map(f => f.bmp), n = bmps.length
   const pie = ancho => lineas(doc, pieDe(a), ancho, F.SERIF, 'italic', T.PIE).slice(0, ancho > W3 ? 2 : 3)
   const formas = []
@@ -1866,6 +1868,7 @@ function planBloque(doc, a, fotos, objetivo = 0) {
   const bal = formas.filter(x => x.pref < 4)
   const compacta = [...(bal.length ? bal : formas)].sort((p, q) => p.min - q.min || p.pref - q.pref)[0]
   let f = compacta
+  if (apretado) f = [...formas].sort((p, q) => p.min - q.min)[0]
   if (objetivo > 0) {
     const caben = formas.filter(x => x.min <= objetivo + 0.05)
     const llegan = caben.filter(x => x.max >= objetivo - 0.05).sort((p, q) => p.pref - q.pref)
@@ -2203,7 +2206,7 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
     // su máximo deja el resto a los demás.
     const sobra = Math.max(0, libre())
     const planes = buf.map(it => it.min)
-    const crece = i => buf[i].a && !buf[i].min.renglon
+    const crece = i => buf[i].a && !buf[i].min.renglon && !buf[i].apretado
     let resto = sobra
     for (let vuelta = 0; vuelta < 4 && resto > 0.5; vuelta++) {
       const idx = buf.map((_, i) => i).filter(i => crece(i) && planes[i].alto < buf[i].min.altoMax - 0.05)
@@ -2338,9 +2341,21 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
   }
 
   // Retos y pendientes del eje, antes de la frase de cierre.
+  // Si los retos o la frase de cierre quedarían solos en una página, el
+  // último logro de la página pasa a su forma más baja (aunque la foto quede
+  // más alta que el texto) para que quepan (decisión del 8 dic 2026).
+  const apretar = falta => {
+    const i = buf.map(it => !!it.a && !it.min.renglon).lastIndexOf(true)
+    if (i < 0) return false
+    const it = buf[i], m = planBloque(doc, it.a, fotosDe(it.a), 0, { apretado: true })
+    const ahorro = it.min.alto - m.alto
+    if (ahorro < falta) return false
+    usado -= ahorro; it.h -= ahorro; it.min = m; it.apretado = true
+    return true
+  }
   const mRetos = medirRetos(doc, textos.retos)
   if (mRetos) {
-    if (libre() + SEP_LOGROS < mRetos.alto && buf.some(x => x.a)) cierra()
+    if (libre() + SEP_LOGROS < mRetos.alto && buf.some(x => x.a) && !apretar(mRetos.alto - libre() - SEP_LOGROS)) cierra()
     buf.push({ retos: mRetos, alto: mRetos.alto, h: mRetos.alto }); usado += mRetos.alto
   }
 
@@ -2349,7 +2364,7 @@ export async function logrosEje(doc, ctx, d, acciones, fotosPorAccion, { bloques
     const tc = lineas(doc, textos.cierre, CW, F.SERIF, 'italic', T.LOGRO)
     const alto = 8 + tc.length * LH_CIERRE + 5
     // La separación tras el último logro no se dibuja: la frase puede ocuparla.
-    if (libre() + SEP_LOGROS < alto && buf.some(x => x.a)) cierra()
+    if (libre() + SEP_LOGROS < alto && buf.some(x => x.a) && !apretar(alto - libre() - SEP_LOGROS)) cierra()
     buf.push({ cierre: tc, alto, h: alto }); usado += alto
   }
   if (buf.length || !paginas.length) cierra()
