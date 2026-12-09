@@ -26,6 +26,13 @@ const ANIOS = [2026, 2027]
 const ANIO_CERRADO_ENLACE = 2026
 const aniosVisibles = esEnlace => esEnlace ? ANIOS.filter(a => a !== ANIO_CERRADO_ENLACE) : ANIOS
 
+// fase_mml_32: Tesorería (área 21) captura la Ficha del Proyecto de TODOS los
+// programas en el ejercicio 2027. Puede cambiar de programa en el selector; en
+// los ajenos solo edita la Ficha (lo demás queda de consulta, como lo refuerza
+// la RLS con get_mis_programa_ids()).
+const AREA_TESORERIA = 21
+const ANIO_FICHA_TESORERIA = 2027
+
 const inp = { background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 6, color: C.txt, padding: '0.45rem 0.7rem', fontSize: '0.78rem', fontFamily: 'inherit', outline: 'none' }
 
 export default function ExpedienteMML() {
@@ -35,7 +42,7 @@ export default function ExpedienteMML() {
   // datos del líder en un solo apartado: mismo permiso que ya tenía el
   // presupuesto (admin/planeación), que es lo que refuerza la RLS de
   // ficha_proyecto/ficha_fuente_financiamiento.
-  const puedeEditarFicha = isAdmin || isPlaneacion
+  const esTesoreria = profile?.area_id === AREA_TESORERIA
   // fase_mml_23: la ESTRUCTURA de los dos árboles (Problema y Objetivos) es de
   // admin/planeación. El enlace los ve de solo lectura y sigue capturando los
   // supuestos, los medios de verificación y el indicador de los Componentes/
@@ -61,6 +68,8 @@ export default function ExpedienteMML() {
 
   const [programas, setProgramas] = useState([])
   const [programaId, setProgramaId] = useState(null)
+  // Programa del área del enlace: el único donde edita fuera de la Ficha.
+  const [programaPropioId, setProgramaPropioId] = useState(null)
   const aniosDisponibles = useMemo(() => aniosVisibles(isEnlace), [isEnlace])
   const [anio, setAnio] = useState(aniosDisponibles[0])
   const [datos, setDatos] = useState(null)
@@ -91,7 +100,7 @@ export default function ExpedienteMML() {
         setProgramas(lista)
         if (isEnlace) {
           const propio = await getProgramaIdDeArea(profile?.area_id)
-          if (!cancel) setProgramaId(propio)
+          if (!cancel) { setProgramaPropioId(propio); setProgramaId(propio) }
         } else if (lista.length) {
           setProgramaId(prev => prev ?? lista[0].id)
         }
@@ -129,7 +138,8 @@ export default function ExpedienteMML() {
 
   // El enlace ya queda limitado a su propio programaId por el effect de arriba;
   // RLS refuerza el límite por área en el servidor de todas formas.
-  const puedeEditarEsteArea = puedeEditarContenido
+  const puedeEditarEsteArea = puedeEditarContenido && (!isEnlace || programaId === programaPropioId)
+  const puedeEditarFicha = isAdmin || isPlaneacion || (esTesoreria && anio === ANIO_FICHA_TESORERIA)
 
   // La MIR (mirNiveles) y los candidatos a Componente (medios) ya vienen
   // derivados del Árbol de Objetivos desde resolverDatosMML — no son datos
@@ -228,7 +238,7 @@ export default function ExpedienteMML() {
       </div>
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-        <select value={programaId || ''} disabled={isEnlace} onChange={e => setProgramaId(+e.target.value)} style={inp}>
+        <select value={programaId || ''} disabled={isEnlace && !esTesoreria} onChange={e => setProgramaId(+e.target.value)} style={inp}>
           {programas.map(p => <option key={p.id} value={p.id}>{p.clave} {p.nombre}</option>)}
         </select>
         {aniosDisponibles.length > 1 ? (
