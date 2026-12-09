@@ -38,6 +38,9 @@ const NAV_DESPUES_PMD = [
 // Áreas que solo participan en el Informe de Gobierno (sin indicadores MIR):
 // su enlace ve únicamente el módulo Informe. 39 = CAPAMA.
 const AREAS_SOLO_INFORME = [39]
+// Áreas cuyos usuarios ven el Expediente MML además de admin/planeación.
+// 18 = Planeación, 21 = Tesorería.
+const AREAS_CON_MML = [18, 21]
 
 export default function App() {
   const [pan, setPan] = useState('dashboard')
@@ -49,10 +52,10 @@ export default function App() {
   const puedeVerAdmin = isAdmin || isPlaneacion || isDirectivo
   // ASM: por ahora restringido a admin/planeación/directivo (sin enlace).
   const puedeVerASM = isAdmin || isPlaneacion || isDirectivo
-  // Expediente MML: solo admin. Antes estaba liberado a planeación/directivo/
-  // enlace/coordinador; se cierra en la UI pero la RLS de las tablas MML se
-  // deja igual (fase_mml_24/29), así que no es una restricción de seguridad.
-  const puedeVerMML = isAdmin
+  // Expediente MML: admin, rol planeación y los usuarios de las áreas de
+  // Planeación y Tesorería. Es un cierre de interfaz: la RLS de las tablas MML
+  // sigue igual (fase_mml_24/29) y ya limita qué edita cada enlace.
+  const puedeVerMML = isAdmin || isPlaneacion || AREAS_CON_MML.includes(profile?.area_id)
   // Informe de Gobierno (fase_informe_01): el enlace captura las acciones de su
   // área y admin/planeación revisan; la RLS lo respalda.
   const puedeVerInforme = isAdmin || isPlaneacion || isEnlace
