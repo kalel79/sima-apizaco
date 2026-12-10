@@ -6,7 +6,7 @@
 // Las de Sindicatura que no lo traen son de la Síndica del directorio. La
 // página se arma con la ficha editorial del integrante (fase_informe_08).
 // Funciones puras.
-import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO, LEYENDA_SIN_MONTO } from './informeGobiernoContenido.js'
+import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO, CABILDO_SIN_LEYENDA, LEYENDA_SIN_MONTO } from './informeGobiernoContenido.js'
 
 export const AREAS_CABILDO = ['Sindicatura', 'Regidurías', 'Presidencias de Comunidad']
 const SINDICA = CABILDO.find(([cargo]) => /s[ií]ndic/i.test(cargo))
@@ -58,8 +58,8 @@ const conMonto = (a, reg) => reg ? `gestión por ${pesos(a.monto)}` : pesos(a.mo
 // Lo que se imprime en lugar del monto cuando la acción no lo lleva.
 export const notaMonto = (a, reg = false) => Number(a.monto) > 0 ? '' : a.monto_no_capturado ? '[monto no capturado]' : sinGasto(reg, a)
 // Acciones que se publican a propósito sin monto ni leyenda y no detienen la
-// versión final (CABILDO_SIN_MONTO).
-const sinMontoAprobado = a => CABILDO_SIN_MONTO.includes(a.id)
+// versión final (CABILDO_SIN_MONTO, o todo un integrante: CABILDO_SIN_LEYENDA).
+const sinMontoAprobado = a => CABILDO_SIN_MONTO.includes(a.id) || CABILDO_SIN_LEYENDA.includes(String(a.coordinacion || '').trim())
 // En la página, el monto sin capturar no se imprime: el renglón va sin monto.
 const notaPagina = (a, reg) => Number(a.monto) > 0 || a.monto_no_capturado || sinMontoAprobado(a) ? '' : sinGasto(reg, a)
 const sinPunto = t => String(t || '').replace(/\.\s*$/, '')

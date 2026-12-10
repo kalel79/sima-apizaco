@@ -324,6 +324,12 @@ export const CABILDO_SIN_MONTO = [
   366,      // 2da Regidora: despensas a bajo costo, sin «con recursos de otra instancia» (10 dic 2026)
 ]
 
+// Integrantes del Cabildo cuyas acciones sin monto se publican sin leyenda
+// («monto no reportado», etc.), por su clave de coordinación (10 dic 2026).
+export const CABILDO_SIN_LEYENDA = [
+  '7mo Regidor, Kevin Fernando Lozano Bocardo',
+]
+
 export const PRESENTACION_PARRAFOS = [
   'El Segundo Informe de Gobierno del Municipio de Apizaco tiene por objetivo presentar de manera clara, estructurada y fundamentada el estado que guarda la administración pública municipal durante el periodo comprendido entre el 1 de septiembre de 2025 y el 31 de agosto de 2026, en cumplimiento de lo dispuesto por la Ley Municipal del Estado de Tlaxcala (artículo 41, fracción XXI) y el Código Financiero para el Estado de Tlaxcala y sus Municipios (artículo 254), así como con las obligaciones de transparencia, rendición de cuentas y evaluación de resultados que rigen el ejercicio público.',
   'Este informe tiene como finalidad dar a conocer al Honorable Cabildo y a la ciudadanía los avances, logros, retos y acciones emprendidas por la administración municipal en cada uno de los Ejes Rectores y Ejes Transversales del Plan Municipal de Desarrollo 2024 – 2027, que guían la política pública local:',
