@@ -685,8 +685,10 @@ function paginaCabildo(doc, ctx, f) {
           fuente(doc, F.SANS, 'bold', T.TABLA, TINTA); nuevoCampo()
           la.forEach((l, j) => texto(doc, l, x, yy + (3.7 + j * 3.5) * fe)); pend('Acción', a.titulo)
           yy += (3.7 + (la.length - 1) * 3.5) * fe
-          fuente(doc, F.SANS, 'normal', T.PIE, SUB); nuevoCampo(); texto(doc, a.detalle || '', x, yy + 3.6 * fe); pend('Acción', a.detalle); sinMonto(a)
-          yy += 5.9 * fe
+          // El detalle (fecha · monto y, si la lleva, una nota) baja de renglón si no cabe.
+          const ld = lineas(doc, a.detalle || '', cw, F.SANS, 'normal', T.PIE).slice(0, 3)
+          fuente(doc, F.SANS, 'normal', T.PIE, SUB); nuevoCampo(); ld.forEach((l, j) => texto(doc, l, x, yy + (3.6 + j * 3.1) * fe)); pend('Acción', a.detalle); sinMonto(a)
+          yy += (5.9 + Math.max(0, ld.length - 1) * 3.1) * fe
         })
       }
     })

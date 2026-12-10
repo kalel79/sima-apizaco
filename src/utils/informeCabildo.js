@@ -6,7 +6,7 @@
 // Las de Sindicatura que no lo traen son de la Síndica del directorio. La
 // página se arma con la ficha editorial del integrante (fase_informe_08).
 // Funciones puras.
-import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO, CABILDO_SIN_LEYENDA, LEYENDA_SIN_MONTO } from './informeGobiernoContenido.js'
+import { CABILDO, COMISIONES_CABILDO, CABILDO_SIN_MONTO, CABILDO_SIN_LEYENDA, CABILDO_NOTA_ACCION, LEYENDA_SIN_MONTO } from './informeGobiernoContenido.js'
 
 export const AREAS_CABILDO = ['Sindicatura', 'Regidurías', 'Presidencias de Comunidad']
 const SINDICA = CABILDO.find(([cargo]) => /s[ií]ndic/i.test(cargo))
@@ -171,7 +171,7 @@ export function fichaCabildo(p, fotosPorAccion = new Map()) {
       etiquetaFoto: `Fotografía ${i + 2} · ${String(c.titulo || '').toLowerCase()}`,
       acciones: accs.map(a => ({
         titulo: a.cabildo_titulo || sinPunto(a.accion), monto: Number(a.monto) || 0, nota: notaPagina(a, reg), sinMonto: !(Number(a.monto) > 0) && !!a.monto_no_capturado && !sinMontoAprobado(a),
-        detalle: [fechaCorta(a.fecha), Number(a.monto) > 0 ? conMonto(a, reg) : notaPagina(a, reg)].filter(Boolean).join(' · '),
+        detalle: [[fechaCorta(a.fecha), Number(a.monto) > 0 ? conMonto(a, reg) : notaPagina(a, reg)].filter(Boolean).join(' · '), CABILDO_NOTA_ACCION[a.id]].filter(Boolean).join('. '),
       })),
     }
   })
