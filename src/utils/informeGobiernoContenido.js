@@ -20,7 +20,7 @@ export const CABILDO = [
   ['Cuarta Regidora', 'Adriana Eugenia Ramírez Franco'],
   ['Quinta Regidora', 'Rocío Periañez Montiel'],
   ['Sexta Regidora', 'Limitzen Rubí Martínez Serrano'],
-  ['Séptimo Regidor', 'Kevin Fernando Lozano Bocardo'],
+  ['Séptimo Regidor', 'Kevin Fernando Bocardo'],
   ['Presidencia de Comunidad Guadalupe Texcalac', 'Valentín Larios Báez'],
   ['Presidencia de Comunidad José María Morelos', 'Leonel Sosa Concha'],
   ['Presidencia de Comunidad Cerrito de Guadalupe', 'Estefany Alejandra Pérez Meza'],
@@ -39,7 +39,7 @@ export const COMISIONES_CABILDO = {
   'Adriana Eugenia Ramírez Franco': ['Salud Pública y Desarrollo Social', 'Turismo'],
   'Rocío Periañez Montiel': ['Educación Pública', 'Territorio Municipal'],
   'Limitzen Rubí Martínez Serrano': ['Derechos Humanos e Igualdad de Género', 'Asuntos Migratorios'],
-  'Kevin Fernando Lozano Bocardo': ['Protección y Control del Patrimonio Municipal', 'Juventud y Deporte'],
+  'Kevin Fernando Bocardo': ['Protección y Control del Patrimonio Municipal', 'Juventud y Deporte'],
 }
 
 export const GABINETE = [
