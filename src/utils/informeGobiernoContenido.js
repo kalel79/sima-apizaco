@@ -321,6 +321,7 @@ export const CABILDO_SIN_MONTO = [
   287, 268, // Santa Anita Huiloac: calles Caobas y Pedro Zedillo (monto vacío en su Excel)
   247,      // Morelos: planta de tratamiento; su inversión se publica en CAPAMA (#134)
   269,      // Huiloac: Prolongación Morelos; su inversión se publica en Obras Públicas (#224)
+  366,      // 2da Regidora: despensas a bajo costo, sin «con recursos de otra instancia» (10 dic 2026)
 ]
 
 export const PRESENTACION_PARRAFOS = [
