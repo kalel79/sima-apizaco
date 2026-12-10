@@ -709,9 +709,9 @@ export async function accionesCabildo(doc, ctx, fichas, { indice = [], faltantes
   const foto = ctx.imgs.fotoCabildo
   if (foto) {
     const RATIO_PLENO = 3.5, fh = CW / RATIO_PLENO
-    doc.addImage(recortarFoto(foto.el, RATIO_PLENO, 1800, { x: 0.5, y: 0.15 }), 'JPEG', ML, y - 3, CW, fh, 'fotoCabildo', 'FAST')
+    doc.addImage(recortarFoto(foto.el, RATIO_PLENO, 1800, { x: 0.5, y: 0.65 }), 'JPEG', ML, y - 3, CW, fh, 'fotoCabildo', 'FAST')
     fuente(doc, F.SERIF, 'italic', T.PIE, SUB)
-    doc.text('Integrantes del Honorable Cabildo de Apizaco, en la Sala de Cabildo.', ML, y - 3 + fh + 3.8)
+    doc.text('Integrantes del Honorable Cabildo de Apizaco.', ML, y - 3 + fh + 3.8)
     y += fh + 7
   }
   y = parrafos(doc, ctx, CABILDO_PRESENTACION, y, { seccion: SEC_CABILDO, gap: 2.5 })
