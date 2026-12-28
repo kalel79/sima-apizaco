@@ -1,6 +1,7 @@
 // ── Secciones del Expediente MML — una función por formato PP-FM ─────────────
 // Mismo patrón que informePDF/paginas.js: cada función dibuja un bloque
 // visual completo sobre un `doc` de jsPDF ya posicionado en la página correcta.
+import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { LOGO_BASE64 } from '../logo.js'
 import { GUINDA, DORADO, GRIS, BLANCO, ENTIDAD_NOMBRE, setColor, setFill, setDraw } from './reportesBase.js'
@@ -893,6 +894,50 @@ export function drawAlternativas(doc, datos) {
   drawFirmasMML(doc, datos, H - FIRMAS_MARGEN_INF)
 }
 
+// ── Texto de celda de MIR/POA ─────────────────────────────────────────────────
+// Lo capturado llega con saltos de línea pegados de Word/Excel: renglones en
+// blanco repetidos (una celda con ~60 hacía que una sola fila ocupara la hoja
+// entera) y cortes a media oración ("no se ve\nafectada\npor factores...").
+// Se quitan los renglones vacíos y se unen los cortes que no terminan en
+// puntuación cuando el renglón siguiente sigue en minúscula; las listas
+// (renglones que cierran con punto o empiezan en mayúscula/número) se respetan.
+export function textoCelda(valor, vacio = '—') {
+  if (valor == null) return vacio
+  const lineas = String(valor).replace(/\r\n?/g, '\n').split('\n')
+    .map(l => l.replace(/[ \t ]+/g, ' ').trim())
+    .filter(Boolean)
+  if (!lineas.length) return vacio
+  return lineas.reduce((acc, l) => {
+    const prev = acc[acc.length - 1]
+    if (prev !== undefined && !/[.;:!?)]$/.test(prev) && /^[a-záéíóúñü(]/.test(l)) acc[acc.length - 1] = `${prev} ${l}`
+    else acc.push(l)
+    return acc
+  }, []).join('\n')
+}
+
+// ── Tabla que desborda de hoja + firmas al pie de la última ──────────────────
+// Antes se reservaba el hueco de las firmas (TABLA_MARGEN_INF) en TODAS las
+// hojas de la tabla, aunque las firmas solo van en la última: cada hoja
+// intermedia quedaba con ~4 cm en blanco abajo y la tabla se iba a una hoja
+// más de la necesaria (a veces con solo 1-2 renglones). Ahora se ensaya la
+// tabla en un documento de prueba con margen normal: si en la última hoja
+// queda lugar para las firmas, se dibuja así; si no, se usa el margen
+// reservado de siempre para que la última fila no se encime con las firmas.
+const TABLA_MARGEN_INF_SIN_FIRMAS = 14
+const TABLA_MARGEN_SUP_CONTINUACION = 14
+function autoTablaConFirmas(doc, opciones) {
+  const { width: W, height: H } = doc.internal.pageSize
+  const orientation = W > H ? 'landscape' : 'portrait'
+  const margenCorto = { ...opciones.margin, top: TABLA_MARGEN_SUP_CONTINUACION, bottom: TABLA_MARGEN_INF_SIN_FIRMAS }
+  const prueba = new jsPDF({ orientation, unit: 'mm', format: [W, H] })
+  autoTable(prueba, { ...opciones, margin: margenCorto })
+  const cabenFirmas = prueba.lastAutoTable.finalY <= H - TABLA_MARGEN_INF
+  autoTable(doc, {
+    ...opciones,
+    margin: cabenFirmas ? margenCorto : { ...margenCorto, bottom: TABLA_MARGEN_INF },
+  })
+}
+
 // ── PP-FM-0E: Matriz de Riesgos y MIR ─────────────────────────────────────────
 // `opts` (acuse por área): `folio` sustituye la clave del formato en el banner
 // y `firmas(doc, y)` a las 4 firmas del programa.
@@ -902,26 +947,32 @@ export function drawMatrizMIR(doc, datos, opts = {}) {
   y = drawDatosPrograma(doc, datos, y)
 
   const niveles = datos.mirNiveles || []
-  autoTable(doc, {
-    startY: y, margin: { left: ML, right: ML, bottom: TABLA_MARGEN_INF },
-    head: [['Nivel', 'Resumen narrativo (Objetivo)', 'Indicador', 'Tipo/Dim./Sentido', 'Supuestos / Riesgo', 'Medios de verificación']],
+  autoTablaConFirmas(doc, {
+    startY: y, margin: { left: ML, right: ML },
+    head: [['Nivel', 'Resumen narrativo (Objetivo)', 'Indicador', 'Tipo / Dim. / Sentido', 'Supuestos / Riesgo', 'Medios de verificación']],
     body: niveles.map(n => [
       etiquetaNivelMIR(n),
-      n.resumen_narrativo || '—',
-      n.indicador?.nombre || '— sin vincular —',
+      textoCelda(n.resumen_narrativo),
+      textoCelda(n.indicador?.nombre, '— sin vincular —'),
       [n.indicador?.tipo_indicador, n.indicador?.dimension, n.indicador?.sentido].filter(Boolean).join(' / ') || '—',
-      n.supuestos || '—',
-      n.medios_verificacion || '—',
+      textoCelda(n.supuestos),
+      textoCelda(n.medios_verificacion),
     ]),
     theme: 'grid',
     // Un renglón no se parte entre hojas (antes podía quedar una sola palabra
     // del renglón en la hoja siguiente).
     rowPageBreak: 'avoid',
-    headStyles: { fillColor: GUINDA, textColor: BLANCO, fontSize: 7, halign: 'center' },
+    headStyles: { fillColor: GUINDA, textColor: BLANCO, fontSize: 7, halign: 'center', valign: 'middle' },
     styles: { fontSize: 6.5, cellPadding: 1.5 },
+    // Anchos fijos: con anchos automáticos la columna con el texto más largo
+    // (Supuestos) se comía el ancho y dejaba Indicador o Medios en ~15 mm,
+    // con filas altísimas de 1-2 palabras por renglón. Medios toma el resto.
     columnStyles: {
-      0: { cellWidth: 22, fontStyle: 'bold' },
-      3: { cellWidth: 20, halign: 'center' },
+      0: { cellWidth: 20, fontStyle: 'bold' },
+      1: { cellWidth: 35 },
+      2: { cellWidth: 33 },
+      3: { cellWidth: 19, halign: 'center' },
+      4: { cellWidth: 41 },
     },
   })
 
@@ -937,13 +988,13 @@ export function drawCronogramaMetas(doc, datos, opts = {}) {
   y = drawDatosPrograma(doc, datos, y)
 
   const niveles = (datos.mirNiveles || []).filter(n => n.indicador_id)
-  autoTable(doc, {
-    startY: y, margin: { left: ML, right: ML, bottom: TABLA_MARGEN_INF },
+  autoTablaConFirmas(doc, {
+    startY: y, margin: { left: ML, right: ML },
     head: [['Nivel', 'Meta (verbos en infinitivo)', 'Área responsable', ...MESES, 'Anual']],
     body: niveles.map(n => [
       etiquetaNivelMIR(n),
-      n.indicador?.nombre || '—',
-      n.areaResponsableNombre || '—',
+      textoCelda(n.indicador?.nombre),
+      textoCelda(n.areaResponsableNombre),
       ...MESES.map((_, i) => n.metas?.[i + 1] ?? '0'),
       n.metas?.[0] ?? '0',
     ]),
