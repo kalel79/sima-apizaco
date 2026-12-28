@@ -77,10 +77,9 @@ export const CLASIF_REGIONAL = [
   ['localidad', 'Localidad'],
 ]
 
-// 7. Capítulos que imprime la Ficha (7 renglones + Total = las 9 filas del
-// formato contando el encabezado). No son los 9 capítulos del catálogo
-// completo: la Ficha omite 7000 y 8000.
-export const FICHA_CAPITULOS = [1000, 2000, 3000, 4000, 5000, 6000, 9000]
+// 7. Capítulos que imprime la Ficha (8 renglones + Total). No son los 9
+// capítulos del catálogo completo: la Ficha omite el 7000.
+export const FICHA_CAPITULOS = [1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000]
 
 // 7. "Especificar fuente de financiamiento" — los 7 renglones fijos del
 // formato, cada uno marcable y con importe (tabla ficha_fuente_financiamiento).
